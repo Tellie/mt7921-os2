@@ -22,6 +22,8 @@ USHORT g_jreqlen, g_jreslen, g_jcaps, g_jaid, g_jbcn, g_jdtim;
 UCHAR  g_jht, g_jht_mcs[2], g_jrates[12];
 UCHAR  g_j40, g_jsco, g_jnss = 1;
 UCHAR  g_j80, g_jcf0, g_jvrx[2], g_jvsgi80, g_jvexp;
+UCHAR  g_jhe, g_jhe_mac[6], g_jhe_phy[11], g_jhe_mcs[2], g_jhecolor, g_hecfg = 1;
+USHORT g_jherts;
 USHORT g_jnrates;
 UCHAR  g_forcech, g_maxw = 2, g_maxnss = 2;      /* MAXWIDTH: 0 = 20, 1 = 40, 2 = 80 MHz (VHT)                  */
 USHORT g_link_lost;
@@ -33,7 +35,7 @@ UCHAR  g_d0_fc[4][2], g_d0_a[4][18];               /* last data frames dropped a
 USHORT g_d0_n;
 
 static USHORT g_auth_rx, g_auth_status, g_assoc_rx, g_assoc_status, g_assoc_aid, g_assoc_caps, g_assoc_reslen;
-static UCHAR  g_assoc_res[192];
+static UCHAR  g_assoc_res[512];
 static UCHAR  g_want_ssid[33];
 static UCHAR  g_want_len;
 static USHORT g_want_open;
@@ -57,6 +59,21 @@ static UCHAR FAR *find_ie(UCHAR FAR *b, USHORT len, UCHAR id)
       if ((USHORT)(pos + 2 + b[pos + 1]) > len)
          break;
       if (b[pos] == id)
+         return b + pos;
+      pos = (USHORT)(pos + 2 + b[pos + 1]);
+   }
+   return 0;
+}
+
+/* An element with the extension id (element 255): HE capabilities 35, HE operation 36 */
+static UCHAR FAR *find_ext(UCHAR FAR *b, USHORT len, UCHAR ext)
+{
+   USHORT pos = 0;
+
+   while ((USHORT)(pos + 2) <= len) {
+      if ((USHORT)(pos + 2 + b[pos + 1]) > len)
+         break;
+      if (b[pos] == 255 && b[pos + 1] >= 1 && b[pos + 2] == ext)
          return b + pos;
       pos = (USHORT)(pos + 2 + b[pos + 1]);
    }
@@ -163,6 +180,15 @@ void sta_beacon(UCHAR FAR *f, USHORT len, USHORT chan, short rssi, ULONG rxtime)
    if (n->vht && e && e[1] >= 5 && e[2] == 1) {
       n->vhtw = 1;
       n->vcf0 = e[3];
+   }
+   e = find_ext(body + 12, (USHORT)(blen - 12), 35);      /* HE capabilities                                 */
+   n->he = (UCHAR)(e && e[1] >= 1 + 6 + 11 + 4);
+   n->hecolor = 0x80;                                     /* BSS colour disabled                             */
+   n->herts = 0;
+   e = find_ext(body + 12, (USHORT)(blen - 12), 36);      /* HE operation: parameters (3), BSS colour (1)    */
+   if (n->he && e && e[1] >= 1 + 3 + 1 + 2) {
+      n->herts = (USHORT)(((e[3] >> 4) | (e[4] << 4)) & 0x3FF);
+      n->hecolor = e[6];
    }
    n->wmm = (UCHAR)(find_wmm(body + 12, (USHORT)(blen - 12)) != 0);
    n->len = 0;
@@ -685,6 +711,20 @@ static int tx_assoc(net_t *n)
       g_frame[k++] = (UCHAR)(nss2 ? 0xFA : 0xFE); g_frame[k++] = 0xFF;                 /* tx MCS map                    */
       g_frame[k++] = 0; g_frame[k++] = 0;
    }
+   if (g_jhe) {                                        /* HE capabilities: MAC (6), PHY (11), HE-MCS <= 80 MHz (4) */
+      UCHAR nss2 = (UCHAR)(g_hw_nss >= 2 && g_maxnss >= 2), m;
+
+      g_frame[k++] = 255; g_frame[k++] = 22; g_frame[k++] = 35;
+      for (i = 0; i < 6; i++)
+         g_frame[k++] = 0;                             /* MAC capabilities: none of the optional ones       */
+      g_frame[k++] = (UCHAR)(hi ? (g_j80 ? 0x04 : 0) : (g_j40 ? 0x02 : 0));   /* channel widths: 40/80 in 5 GHz, 40 in 2.4 */
+      g_frame[k++] = 0x20;                             /* LDPC coding in payload                            */
+      for (i = 2; i < 11; i++)
+         g_frame[k++] = 0;
+      m = (UCHAR)(nss2 ? 0xFA : 0xFE);                 /* MCS 0-11 for 1 (2) streams                         */
+      g_frame[k++] = m; g_frame[k++] = 0xFF;           /* rx HE-MCS map <= 80 MHz                            */
+      g_frame[k++] = m; g_frame[k++] = 0xFF;           /* tx                                                 */
+   }
    if (n->wmm)
       for (i = 0; i < 9; i++)
          g_frame[k++] = g_wmm_ie[i];
@@ -1099,6 +1139,10 @@ int sta_join(UCHAR FAR *want_bssid, USHORT any)
       }
    }
    g_jaid = 0;
+   /* HE (802.11ax): the AP announces it, HT is in use, and on 5 GHz VHT too (an HE station there is a VHT one) */
+   g_jhe = (UCHAR)(g_hecfg && n->he && g_jht && (n->ch <= 14 || g_j80));
+   g_jhecolor = n->hecolor;
+   g_jherts = n->herts;
 
    if (hw_join_prepare(n)) { g_jfail = 9; abort_join(); return -1; }
    g_prepared = 1;
@@ -1144,6 +1188,18 @@ int sta_join(UCHAR FAR *want_bssid, USHORT any)
          g_jvexp = (UCHAR)(((v[2 + 2] >> 7) & 1) | ((v[2 + 3] & 3) << 1));   /* maximum A-MPDU length exponent */
       }
    }
+   if (g_jhe) {                                          /* the AP must confirm HE in its response            */
+      UCHAR FAR *x = find_ext((UCHAR FAR *)g_assoc_res, g_assoc_reslen, 35);
+
+      if (!x || x[1] < 1 + 6 + 11 + 4)
+         g_jhe = 0;
+      else {
+         fmemcpy((UCHAR FAR *)g_jhe_mac, x + 3, 6);
+         fmemcpy((UCHAR FAR *)g_jhe_phy, x + 9, 11);
+         g_jhe_mcs[0] = x[20];                       /* the AP's rx HE-MCS map, <= 80 MHz                 */
+         g_jhe_mcs[1] = x[21];
+      }
+   }
    g_jaid = g_assoc_aid;
    g_jcaps = g_assoc_caps;
    for (pos = 0; pos < 32; pos++)
@@ -1180,7 +1236,7 @@ void sta_leave(void)
    ba_reset_all();
    atx_reset();
    g_jht = 0;
-   g_j40 = g_jsco = g_j80 = 0;
+   g_j40 = g_jsco = g_j80 = g_jhe = 0;
    g_jnss = 1;
    abort_join();
    g_link_lost = 0;

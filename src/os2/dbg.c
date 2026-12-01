@@ -165,6 +165,12 @@ static void run_cmd(void)
       while (*q && (*q < '0' || *q > '9')) q++;
       if (*q)
          g_rxba = (UCHAR)(*q == '1');
+   } else if (c[0] == 'h' && c[1] == 'e') {                  /* "he 0|1": 802.11ax (from the next join on)  */
+      char *q = c + 2;
+
+      while (*q && (*q < '0' || *q > '9')) q++;
+      if (*q)
+         g_hecfg = (UCHAR)(*q == '1');
    } else if (c[0] == 't' && c[1] == 'x') {                  /* "txba 0|1": transmit block-ack sessions     */
       char *q = c + 2;
 
@@ -336,7 +342,7 @@ static void build_status(void)
    ps("DBG=");  ph(g_dbg_n, 4); ps(" ADDR="); ph(g_dbg_addr, 8); ps(" VAL="); ph(g_dbg_val, 8); nl();
    ps("LINK="); ps(g_joined ? "JOINED " : "none "); ph(g_jch, 2); ps(" AID="); ph(g_jaid, 4);
    ps(" JFAIL="); ph(g_jfail, 2); ps(g_open_net ? " OPEN" : " RSN"); ps(g_ptk_on ? " PTK" : " nokey");
-   ps(g_authorized ? " AUTHORIZED" : ""); ps(g_jht ? (g_j80 ? " VHT80" : (g_j40 ? " HT40" : " HT20")) : " legacy"); ps(" NSS="); ph(g_jnss, 1); ps(" SCO="); ph(g_jsco, 1); nl();
+   ps(g_authorized ? " AUTHORIZED" : ""); ps(g_jhe ? " HE" : ""); ps(g_jht ? (g_j80 ? " VHT80" : (g_j40 ? " HT40" : " HT20")) : " legacy"); ps(" NSS="); ph(g_jnss, 1); ps(" SCO="); ph(g_jsco, 1); nl();
    ps("WIDTH maxwidth="); ph(g_maxw, 1); ps(" maxnss="); ph(g_maxnss, 1);
    if (g_jnet) {
       ps(" ap: vhtcaps="); ph(g_jnet->vht, 1); ps(" vht80="); ph(g_jnet->vhtw, 1); ps(" centre="); ph(g_jnet->vcf0, 2);

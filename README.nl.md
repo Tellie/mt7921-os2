@@ -19,14 +19,16 @@ Het stuurprogramma bestaat uit twee delen:
 
 Paul wilde de merken gescheiden houden. Daarom is dit een apart stuurprogramma dat zijn code als basis gebruikt.
 
-## Stand van zaken (v0.51)
+## Stand van zaken (v0.52)
 
 Werkt op de HP Victus, dagelijks in gebruik:
 
 * firmware laden (koude start; na een warme herstart wordt de draaiende firmware hergebruikt, en gereset en opnieuw
   geladen als hij niet reageert);
 * scannen op 2,4 en 5 GHz; WPA2-PSK (CCMP) met wpa_supplicant of XWLAN; DHCP;
-* 802.11n en 802.11ac: 20/40/80 MHz, twee antenne-stromen, aggregatie bij ontvangen en zenden (block-ack).
+* 802.11n en 802.11ac: 20/40/80 MHz, twee antenne-stromen, aggregatie bij ontvangen en zenden (block-ack);
+* 802.11ax (HE) met een Wi-Fi 6-access-point sinds v0.52 (nieuw, wordt nog getest; `echo he 0 > \DEV\WRND32$` of
+  `HE = 0` in PROTOCOL.INI zet het uit).
 
 Gemeten op 5 GHz, VHT80, twee stromen (router op een paar meter):
 
@@ -38,7 +40,7 @@ Gemeten op 5 GHz, VHT80, twee stromen (router op een paar meter):
 Eén TCP-verbinding wordt begrensd door het maximale venster van de OS/2-stack (246723 bytes) gedeeld door de
 reistijd, niet door de wifi. Zie "TCP-vensters" hieronder.
 
-Nog niet: WPA3 (vraagt ook SAE-ondersteuning in wpa_supplicant), TKIP, WEP, energiebesparing, 160 MHz.
+Nog niet: WPA3 (vraagt ook SAE-ondersteuning in wpa_supplicant), TKIP, WEP, energiebesparing, 160 MHz, HE MU/OFDMA.
 
 ## Installeren
 
@@ -93,8 +95,9 @@ Instellingen die zonder herstart te veranderen zijn (ze gelden vanaf de volgende
 | `echo rxba 0` / `1` `> \DEV\WRND32$` | aggregatie bij ontvangen uit / aan |
 | `echo txba 0` / `1` `> \DEV\WRND32$` | aggregatie bij zenden uit / aan |
 | `echo fwht 0` / `1` `> \DEV\WRND32$` | 802.11n/ac-snelheden in de firmware uit / aan |
+| `echo he 0` / `1` `> \DEV\WRND32$` | 802.11ax (HE) uit / aan |
 
-Sleutelwoorden in `PROTOCOL.INI` voor hetzelfde: `MAXWIDTH`, `STREAMS`, `FWHT`, `AMPDU`, `AGGTX` (zie het
+Sleutelwoorden in `PROTOCOL.INI` voor hetzelfde: `MAXWIDTH`, `STREAMS`, `FWHT`, `HE`, `AMPDU`, `AGGTX` (zie het
 voorbeeldbestand).
 
 ## Bouwen

@@ -557,15 +557,15 @@ void hw_status(void (*ps)(const char *), void (*ph)(ULONG v, USHORT digits), voi
       ps("TIM (beacons of our AP) beacons="); ph(g_tim_bcn, 4); ps(" our-AID-set="); ph(g_tim_set, 4);
       ps(" null-sent="); ph(g_tim_null, 4); ps(" aid="); ph(g_jaid, 4); ps(" last-bitmapctl="); ph(g_tim_last, 2);
       nl();
-      ps("RXMODE (data from our AP; CCK OFDM HT-MF HT-GF VHT+) unicast=");
-      for (i = 0; i < 5; i++) { ph(g_rxm[0][i], 4); ps(" "); }
+      ps("RXMODE (data from our AP; CCK OFDM HT-MF HT-GF VHT HE) unicast=");
+      for (i = 0; i < 6; i++) { ph(g_rxm[0][i], 4); ps(" "); }
       ps(" group=");
-      for (i = 0; i < 5; i++) { ph(g_rxm[1][i], 4); ps(" "); }
+      for (i = 0; i < 6; i++) { ph(g_rxm[1][i], 4); ps(" "); }
       ps(" FWHT="); ph(g_fwht, 1); nl();
       ps("RXWIDTH (unicast from our AP) 20MHz="); ph(g_rxbw[0], 4); ps(" 40MHz="); ph(g_rxbw[1], 4);
       ps(" 80MHz="); ph(g_rxbw[2], 4); ps(" 160MHz="); ph(g_rxbw[3], 4); ps(" two-streams="); ph(g_rx2ss, 4); nl();
-      ps("TXMODE (our data; CCK OFDM HT-MF HT-GF VHT+) ");
-      for (i = 0; i < 5; i++) { ph(g_txm[i], 4); ps(" "); }
+      ps("TXMODE (our data; CCK OFDM HT-MF HT-GF VHT HE) ");
+      for (i = 0; i < 6; i++) { ph(g_txm[i], 4); ps(" "); }
       ps(" width 20/40/80/160="); for (i = 0; i < 4; i++) { ph(g_txbw[i], 4); ps(i < 3 ? "/" : ""); }
       ps(" two-streams="); ph(g_tx2ss, 4); nl();
       ps("RXRING (data ring, 128 buffers) most-in-one-pass="); ph(g_rx_batch, 4); ps(" found-full="); ph(g_rx_full, 4);

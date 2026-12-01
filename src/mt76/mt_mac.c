@@ -24,7 +24,7 @@ USHORT g_rxs_n;
 UCHAR  g_rxba = 1;                                   /* receive block-ack sessions ('echo rxba 0|1')        */
 UCHAR  g_act[4][6];                                  /* the last 4 action frames from our AP: first 6 body bytes */
 USHORT g_act_n;
-USHORT g_rxm[2][5], g_rxbw[4], g_rx2ss, g_txm[5], g_txbw[4], g_tx2ss;
+USHORT g_rxm[2][6], g_rxbw[4], g_rx2ss, g_txm[6], g_txbw[4], g_tx2ss;
 ULONG  g_tp_cur, g_tp_max, g_tp_t;                   /* unicast data bytes from our AP: this second, best second */                                  /* data from our AP by rx mode: CCK OFDM HT-MF HT-GF VHT+ */
 USHORT g_tim_bcn, g_tim_set, g_tim_null, g_tim_last, g_echo;   /* our AP's beacons: all, TIM bit of our AID set; null frames sent */
 static ULONG g_tim_t;
@@ -194,7 +194,7 @@ void mt_rx_frame(UCHAR FAR *b, USHORT len)
       if (g3 && g_mnet && same6(b + h + 10, (UCHAR FAR *)g_mnet->bssid)) {
          UCHAR md = (UCHAR)(b[g3 + 3] & 0x0F);        /* P-RXV0 TX_MODE, bits 27:24                          */
 
-         g_rxm[m][md > 4 ? 4 : md]++;
+         g_rxm[m][md >= 8 ? 5 : (md > 4 ? 4 : md)]++;   /* ... VHT, HE                                   */
          if (!m) {                                  /* unicast: channel width and spatial streams          */
             ULONG v0 = get32(b + g3), now = dd_ms();
             UCHAR fm = (UCHAR)((v0 >> 12) & 7), rt = (UCHAR)(v0 & 0x7F);
@@ -209,7 +209,7 @@ void mt_rx_frame(UCHAR FAR *b, USHORT len)
             g_tp_cur += len;
 
             g_rxbw[fm > 3 ? 3 : fm]++;
-            if (((md == 2 || md == 3) && rt >= 8) || (md == 4 && ((v0 >> 7) & 7) >= 1))
+            if (((md == 2 || md == 3) && rt >= 8) || (md >= 4 && ((v0 >> 7) & 7) >= 1))
                g_rx2ss++;
          }
       }
@@ -265,7 +265,7 @@ void mt_txs(UCHAR FAR *b, USHORT len)
          ULONG w0 = get32(b + p);
          UCHAR md = (UCHAR)((w0 >> 6) & 0x0F), bw = (UCHAR)((w0 >> 29) & 7);
 
-         g_txm[md > 4 ? 4 : md]++;                  /* MT_TXS0_TX_RATE mode: CCK OFDM HT-MF HT-GF VHT+   */
+         g_txm[md >= 8 ? 5 : (md > 4 ? 4 : md)]++;                  /* MT_TXS0_TX_RATE mode: CCK OFDM HT-MF HT-GF VHT+   */
          g_txbw[bw > 3 ? 3 : bw]++;
          if (((w0 >> 10) & 7) >= 1)
             g_tx2ss++;
@@ -437,7 +437,7 @@ static UCHAR has_wmm(void) { return (UCHAR)(g_mnet && g_mnet->wmm); }
 static USHORT sta_rec(UCHAR state, USHORT aid)
 {
    USHORT p, tlvs = 5, ht = (USHORT)(g_fwht && state && g_jht), cap = 0;
-   USHORT vht = (USHORT)(ht && g_j80), wtlvs = 3, wlen = 52;
+   USHORT vht = (USHORT)(ht && g_j80), he = (USHORT)(ht && g_jhe), wtlvs = 3, wlen = 52;
    UCHAR g5 = (UCHAR)(g_mnet->ch > 14);
 
    if (ht) {                                        /* mac80211's sta ht_cap: the AP's, limited to ours    */
@@ -453,7 +453,9 @@ static USHORT sta_rec(UCHAR state, USHORT aid)
       wtlvs++;
       wlen += 8;
    }
-   pl_zero(200);
+   if (he)
+      tlvs++;
+   pl_zero(240);
    g_pl[1] = AP_WCID;                               /* sta_req_hdr: bss 0, wlan_idx_lo                     */
    g_pl[4] = 1;                                     /* is_tlv_append                                       */
    p = 8;                                           /* STA_REC_BASIC                                       */
@@ -480,9 +482,30 @@ static USHORT sta_rec(UCHAR state, USHORT aid)
       pl16(p + 10, map);
       p += 16;
    }
+   if (he) {                                        /* STA_REC_HE (mt76_connac_mcu_sta_he_tlv), the AP's caps */
+      USHORT map = (USHORT)(g_jhe_mcs[0] | (g_jhe_mcs[1] << 8));
+      ULONG hc = 0;
+
+      map = (USHORT)(g_jnss >= 2 ? (map | 0xFFF0) : (map | 0xFFFC));
+      if (g_jhe_mac[0] & 0x01)
+         hc |= 1UL << 0;                            /* STA_REC_HE_CAP_HTC                                  */
+      if (g_jhe_phy[1] & 0x20)
+         hc |= 1UL << 5;                            /* STA_REC_HE_CAP_LDPC                                 */
+      pl16(p, 0x0E); pl16(p + 2, 28);
+      pl32(p + 4, hc);
+      g_pl[p + 8] = (UCHAR)((g_jhe_mac[1] >> 2) & 3);    /* t_frame_dur                                    */
+      g_pl[p + 9] = (UCHAR)((g_jhe_mac[3] >> 3) & 3);    /* max_ampdu_exp                                  */
+      g_pl[p + 10] = (UCHAR)((g_jhe_phy[0] >> 1) & 0x7F);   /* bw_set                                      */
+      g_pl[p + 11] = (UCHAR)((g_jhe_phy[1] >> 4) & 1);   /* device_class                                   */
+      g_pl[p + 18] = 2;                             /* pkt_ext                                             */
+      pl16(p + 20, map);                            /* max_nss_mcs[BW80]: the AP's rx map, our streams     */
+      pl16(p + 22, 0xFFFF);
+      pl16(p + 24, 0xFFFF);
+      p += 28;
+   }
    pl16(p, 0x15); pl16(p + 2, 12);                  /* STA_REC_PHY                                         */
    pl16(p + 4, g5 ? 0x0015 : 0x000F);               /* basic rates                                         */
-   g_pl[p + 6] = (UCHAR)((g5 ? 0x08 : 0x03) | (ht ? 0x10 : 0) | (vht ? 0x20 : 0));   /* OFDM / DSSS+ERP | HT | VHT */
+   g_pl[p + 6] = (UCHAR)((g5 ? 0x08 : 0x03) | (ht ? 0x10 : 0) | (vht ? 0x20 : 0) | (he ? 0x40 : 0));   /* OFDM / DSSS+ERP | HT | VHT */
    if (ht)
       g_pl[p + 7] = (UCHAR)(g_ampdu_par & 0x1F);    /* A-MPDU factor, density                              */
    p += 12;                                         /* STA_REC_RA: legacy rates, HT MCS                    */
@@ -561,6 +584,26 @@ static USHORT vif_sta_rec(void)
 }
 
 /* BSS_INFO_UPDATE: basic (+QBSS), and when connected RLM (channel) */
+/* mt76_connac_mcu_uni_add_bss with he_support: UNI_BSS_INFO_HE_BASIC (rts threshold, pe duration, our HE-MCS
+ * map) and UNI_BSS_INFO_BSS_COLOR (the AP's colour from its HE operation element). */
+static USHORT bss_he(void)
+{
+   UCHAR m = (UCHAR)((g_hw_nss >= 2 && g_maxnss >= 2) ? 0xFA : 0xFE);
+
+   pl_zero(28);
+   pl16(4, 5); pl16(6, 16);                         /* UNI_BSS_INFO_HE_BASIC                               */
+   pl16(8, g_jherts ? g_jherts : 0x3FF);            /* he_rts_thres                                        */
+   g_pl[10] = 0;                                    /* he_pe_duration                                      */
+   g_pl[11] = 0;                                    /* su_disable                                          */
+   g_pl[12] = m; g_pl[13] = 0xFF;                   /* max_nss_mcs[BW80]: MCS 0-11                         */
+   g_pl[14] = 0xFF; g_pl[15] = 0xFF;                /* 160, 80+80: none                                    */
+   g_pl[16] = 0xFF; g_pl[17] = 0xFF;
+   pl16(20, 4); pl16(22, 8);                        /* UNI_BSS_INFO_BSS_COLOR                              */
+   g_pl[24] = (UCHAR)((g_jhecolor & 0x80) ? 0 : 1); /* enable                                              */
+   g_pl[25] = (UCHAR)(g_jhecolor & 0x3F);
+   return uni(MCU_UNI_CMD_BSS_INFO_UPDATE, 28);
+}
+
 static USHORT bss_info(int connected)
 {
    USHORT st;
@@ -582,6 +625,8 @@ static USHORT bss_info(int connected)
    if (g_fwht) {                                    /* as mt76_connac_mcu_uni_add_bss: | GN / AN; ERP / OFDM index */
       g_pl[29] = (UCHAR)(g5 ? (0x11 | (g_j80 ? 0x20 : 0)) : 0x0E);
       pl16(32, g5 ? 3 : 1);
+      if (connected && g_jhe)
+         g_pl[29] |= (UCHAR)(g5 ? 0x80 : 0x40);     /* PHY_MODE_AX_5G / AX_24G                             */
    }
    pl16(36, 15); pl16(38, 8);                       /* UNI_BSS_INFO_QBSS                                   */
    g_pl[40] = has_wmm();
@@ -721,6 +766,8 @@ int hw_join_complete(void)
    if (g_j80 && ((g_jvrx[0] >> 2) & 3) == 3)
       g_jnss = 1;
    if (bss_info(1)) { dd_err("MT7921: BSS_INFO (connected) failed", g_uni_val[3]); return -1; }
+   if (g_jhe && g_fwht)
+      (void)bss_he();
    if (sta_rec(2, g_jaid)) { dd_err("MT7921: STA_REC (AP, ASSOC) failed", g_uni_val[3]); return -1; }
    if (vif_sta_rec()) { dd_err("MT7921: STA_REC (own BSS) failed", g_uni_val[3]); return -1; }
    /* mt7921_mcu_uni_bss_ps: power save off (device awake). Without it the firmware starts its own power

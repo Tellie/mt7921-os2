@@ -20,6 +20,8 @@ typedef struct net_s {
    UCHAR  ht_mcs[2];                            /* the AP's rx MCS bitmap bytes 0, 1                         */
    UCHAR  vht, vhtw, vcf0;                      /* VHT capabilities present; VHT operation: 80 MHz wide, centre channel of the 80 MHz block */
    UCHAR  ht40, htw, sco;                       /* HT caps: 40 MHz capable; HT operation: STA channel width 40, secondary offset (1 above, 3 below) */
+   UCHAR  he, hecolor;                          /* HE (802.11ax) capabilities present; HE operation: BSS colour info byte */
+   USHORT herts;                                /* HE operation: TXOP duration RTS threshold (0..1023)       */
    UCHAR  basic[2];                             /* basic-rate bitmap: bit i = rate i of g_rate_tab           */
    USHORT ielen;                                /* bytes in ie[] (12 fixed beacon bytes + elements)          */
    UCHAR  ie[NET_IE_MAX];
@@ -37,7 +39,9 @@ extern USHORT g_jfail;                          /* reason of the last failed joi
 extern UCHAR  g_jreq[200], g_jres[160];
 extern USHORT g_jreqlen, g_jreslen, g_jcaps, g_jaid, g_jbcn, g_jdtim;
 extern UCHAR  g_jht;                            /* HT negotiated with this AP                                */
-extern UCHAR  g_j80, g_jcf0, g_jvrx[2], g_jvsgi80, g_jvexp;   /* 80 MHz (VHT) in use, centre channel, the AP's VHT rx MCS map, its short GI at 80 MHz */
+extern UCHAR  g_j80, g_jcf0, g_jvrx[2], g_jvsgi80, g_jvexp;
+extern UCHAR  g_jhe, g_jhe_mac[6], g_jhe_phy[11], g_jhe_mcs[2], g_jhecolor, g_hecfg;   /* HE in use; the AP's HE MAC / PHY caps, its rx HE-MCS map (<= 80 MHz), BSS colour; HE allowed */
+extern USHORT g_jherts;   /* 80 MHz (VHT) in use, centre channel, the AP's VHT rx MCS map, its short GI at 80 MHz */
 extern UCHAR  g_j40, g_jsco, g_jnss;            /* 40 MHz in use, its secondary channel offset (1 above, 3 below), spatial streams */
 extern UCHAR  g_fwht, g_ampdu_par;
 extern USHORT g_jhtcap;
