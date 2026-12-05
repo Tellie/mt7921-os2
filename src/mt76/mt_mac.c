@@ -454,8 +454,8 @@ static USHORT sta_rec(UCHAR state, USHORT aid)
       wlen += 8;
    }
    if (he)
-      tlvs++;
-   pl_zero(240);
+      tlvs += 2;                                    /* STA_REC_HE + STA_REC_HE_V2                          */
+   pl_zero(256);
    g_pl[1] = AP_WCID;                               /* sta_req_hdr: bss 0, wlan_idx_lo                     */
    g_pl[4] = 1;                                     /* is_tlv_append                                       */
    p = 8;                                           /* STA_REC_BASIC                                       */
@@ -489,18 +489,39 @@ static USHORT sta_rec(UCHAR state, USHORT aid)
       map = (USHORT)(g_jnss >= 2 ? (map | 0xFFF0) : (map | 0xFFFC));
       if (g_jhe_mac[0] & 0x01)
          hc |= 1UL << 0;                            /* STA_REC_HE_CAP_HTC                                  */
+      if (g_jhe_mac[2] & 0x08)
+         hc |= 1UL << 2;                            /* BSR                                                 */
+      if (g_jhe_mac[3] & 0x02)
+         hc |= 1UL << 3;                            /* OM control                                          */
       if (g_jhe_phy[1] & 0x20)
-         hc |= 1UL << 5;                            /* STA_REC_HE_CAP_LDPC                                 */
+         hc |= 1UL << 6;                            /* STA_REC_HE_CAP_LDPC (bit 6, not 5 = dual band)      */
+      if (g_jhe_phy[2] & 0x04)
+         hc |= 1UL << 9;                            /* STBC TX <= 80 MHz                                   */
+      if (g_jhe_phy[2] & 0x08)
+         hc |= 1UL << 10;                           /* STBC RX <= 80 MHz                                   */
+      if (g_jhe_phy[1] & 0x40)
+         hc |= 1UL << 13;                           /* SU PPDU 1x LTF 0.8 us GI                            */
+      if (g_jhe_phy[2] & 0x02)
+         hc |= 1UL << 17;                           /* NDP 4x LTF 3.2 us GI                                */
       pl16(p, 0x0E); pl16(p + 2, 28);
       pl32(p + 4, hc);
       g_pl[p + 8] = (UCHAR)((g_jhe_mac[1] >> 2) & 3);    /* t_frame_dur                                    */
       g_pl[p + 9] = (UCHAR)((g_jhe_mac[3] >> 3) & 3);    /* max_ampdu_exp                                  */
       g_pl[p + 10] = (UCHAR)((g_jhe_phy[0] >> 1) & 0x7F);   /* bw_set                                      */
       g_pl[p + 11] = (UCHAR)((g_jhe_phy[1] >> 4) & 1);   /* device_class                                   */
+      g_pl[p + 17] = (UCHAR)(g_jhe_phy[1] & 0x0F);  /* punc_pream_rx                                       */
       g_pl[p + 18] = 2;                             /* pkt_ext                                             */
       pl16(p + 20, map);                            /* max_nss_mcs[BW80]: the AP's rx map, our streams     */
       pl16(p + 22, 0xFFFF);
       pl16(p + 24, 0xFFFF);
+      p += 28;                                      /* STA_REC_HE_V2 (mt76_connac_mcu_sta_he_tlv_v2): raw caps */
+      pl16(p, 0x19); pl16(p + 2, 28);
+      fmemcpy((UCHAR FAR *)g_pl + p + 4, (UCHAR FAR *)g_jhe_mac, 6);
+      fmemcpy((UCHAR FAR *)g_pl + p + 10, (UCHAR FAR *)g_jhe_phy, 11);
+      g_pl[p + 21] = 2;                             /* pkt_ext                                             */
+      pl16(p + 22, map);
+      pl16(p + 24, 0xFFFF);
+      pl16(p + 26, 0xFFFF);
       p += 28;
    }
    pl16(p, 0x15); pl16(p + 2, 12);                  /* STA_REC_PHY                                         */

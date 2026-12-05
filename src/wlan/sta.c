@@ -718,9 +718,11 @@ static int tx_assoc(net_t *n)
       for (i = 0; i < 6; i++)
          g_frame[k++] = 0;                             /* MAC capabilities: none of the optional ones       */
       g_frame[k++] = (UCHAR)(hi ? (g_j80 ? 0x04 : 0) : (g_j40 ? 0x02 : 0));   /* channel widths: 40/80 in 5 GHz, 40 in 2.4 */
-      g_frame[k++] = 0x20;                             /* LDPC coding in payload                            */
-      for (i = 2; i < 11; i++)
+      g_frame[k++] = 0x60;                             /* LDPC in payload, SU PPDU 1x LTF 0.8 us GI          */
+      for (i = 2; i < 9; i++)
          g_frame[k++] = 0;
+      g_frame[k++] = 0x80;                             /* nominal packet padding 16 us (no PPE thresholds)  */
+      g_frame[k++] = 0;
       m = (UCHAR)(nss2 ? 0xFA : 0xFE);                 /* MCS 0-11 for 1 (2) streams                         */
       g_frame[k++] = m; g_frame[k++] = 0xFF;           /* rx HE-MCS map <= 80 MHz                            */
       g_frame[k++] = m; g_frame[k++] = 0xFF;           /* tx                                                 */

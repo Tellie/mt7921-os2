@@ -19,7 +19,7 @@ Het stuurprogramma bestaat uit twee delen:
 
 Paul wilde de merken gescheiden houden. Daarom is dit een apart stuurprogramma dat zijn code als basis gebruikt.
 
-## Stand van zaken (v0.52)
+## Stand van zaken (v0.53)
 
 Werkt op de HP Victus, dagelijks in gebruik:
 
@@ -27,7 +27,7 @@ Werkt op de HP Victus, dagelijks in gebruik:
   geladen als hij niet reageert);
 * scannen op 2,4 en 5 GHz; WPA2-PSK (CCMP) met wpa_supplicant of XWLAN; DHCP;
 * 802.11n en 802.11ac: 20/40/80 MHz, twee antenne-stromen, aggregatie bij ontvangen en zenden (block-ack);
-* 802.11ax (HE) met een Wi-Fi 6-access-point sinds v0.52 (nieuw, wordt nog getest; `echo he 0 > \DEV\WRND32$` of
+* 802.11ax (HE) met een Wi-Fi 6-access-point sinds v0.52, HE-stationrecord aangevuld in v0.53 (wordt nog getest; `echo he 0 > \DEV\WRND32$` of
   `HE = 0` in PROTOCOL.INI zet het uit).
 
 Gemeten op 5 GHz, VHT80, twee stromen (router op een paar meter):

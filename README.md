@@ -18,7 +18,7 @@ The driver has two parts:
 
 Paul asked to keep the brands apart, so this is a separate driver that uses his code as its base.
 
-## Status (v0.52)
+## Status (v0.53)
 
 Works on the HP Victus, daily use:
 
@@ -26,7 +26,7 @@ Works on the HP Victus, daily use:
   does not answer);
 * scan on 2.4 and 5 GHz; WPA2-PSK (CCMP) with wpa_supplicant or XWLAN; DHCP;
 * 802.11n and 802.11ac: 20/40/80 MHz, two spatial streams, receive and transmit aggregation (block-ack);
-* 802.11ax (HE) with a Wi-Fi 6 access point since v0.52 (new, still being tested; `echo he 0 > \DEV\WRND32$` or
+* 802.11ax (HE) with a Wi-Fi 6 access point since v0.52, HE station record completed in v0.53 (still being tested; `echo he 0 > \DEV\WRND32$` or
   `HE = 0` in PROTOCOL.INI turns it off).
 
 Measured on 5 GHz, VHT80, two streams (router a few metres away):
