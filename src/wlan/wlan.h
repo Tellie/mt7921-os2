@@ -7,7 +7,7 @@
 #define WLAN_H
 
 #define NET_MAX         24
-#define NET_IE_MAX      320
+#define NET_IE_MAX      512
 typedef struct net_s {
    UCHAR  bssid[6];
    UCHAR  len;                                  /* SSID length                                               */
@@ -36,7 +36,7 @@ extern USHORT g_nnet;
 extern USHORT g_joined, g_authorized, g_ptk_on, g_open_net;
 extern UCHAR  g_jbssid[6], g_jssid[32], g_jslen, g_jch;
 extern USHORT g_jfail;                          /* reason of the last failed join (docs/TESTING.md)          */
-extern UCHAR  g_jreq[200], g_jres[160];
+extern UCHAR  g_jreq[200], g_jres[384];
 extern USHORT g_jreqlen, g_jreslen, g_jcaps, g_jaid, g_jbcn, g_jdtim;
 extern UCHAR  g_jht;                            /* HT negotiated with this AP                                */
 extern UCHAR  g_j80, g_jcf0, g_jvrx[2], g_jvsgi80, g_jvexp;

@@ -17,7 +17,7 @@ USHORT g_nnet;
 USHORT g_joined, g_authorized, g_ptk_on, g_open_net;
 UCHAR  g_jbssid[6], g_jssid[32], g_jslen, g_jch;
 USHORT g_jfail;
-UCHAR  g_jreq[200], g_jres[160];
+UCHAR  g_jreq[200], g_jres[384];
 USHORT g_jreqlen, g_jreslen, g_jcaps, g_jaid, g_jbcn, g_jdtim;
 UCHAR  g_jht, g_jht_mcs[2], g_jrates[12];
 UCHAR  g_j40, g_jsco, g_jnss = 1;
@@ -102,6 +102,43 @@ static UCHAR FAR *find_wmm(UCHAR FAR *b, USHORT len)
 void sta_scan_clear(void)
 {
    g_nnet = 0;
+}
+
+/* Elements the supplicant must see exactly as the AP sends them (it compares RSN / RSNXE / WPA with
+ * EAPOL-Key 3/4) or that the station uses: these are kept first, the rest only while room is left. */
+static int ie_needed(UCHAR FAR *e)
+{
+   switch (e[0]) {
+   case 0: case 1: case 3: case 5: case 7: case 48: case 50: case 54: case 244:
+   case 45: case 61: case 127: case 191: case 192: case 255:
+      return 1;
+   case 221:                                         /* Microsoft OUI: WPA (1), WMM (2)                     */
+      return e[1] >= 4 && e[2] == 0x00 && e[3] == 0x50 && e[4] == 0xF2;
+   }
+   return 0;
+}
+
+/* Copy the 12 fixed beacon bytes and whole elements only (never a cut one): needed elements first, then
+ * the others in order while they fit. A long Wi-Fi 6 beacon no longer loses RSNXE at the end. */
+static USHORT keep_ies(UCHAR FAR *dst, UCHAR FAR *body, USHORT blen)
+{
+   USHORT k = 12, pos, l, pass;
+
+   fmemcpy(dst, body, 12);
+   for (pass = 0; pass < 2; pass++) {
+      pos = 12;
+      while ((USHORT)(pos + 2) <= blen) {
+         l = (USHORT)(2 + body[pos + 1]);
+         if ((USHORT)(pos + l) > blen)
+            break;
+         if ((ie_needed(body + pos) ? 0 : 1) == pass && (USHORT)(k + l) <= NET_IE_MAX) {
+            fmemcpy(dst + k, body + pos, l);
+            k = (USHORT)(k + l);
+         }
+         pos = (USHORT)(pos + l);
+      }
+   }
+   return k;
 }
 
 /* Drop entries not heard for 30 s (the table is not cleared at a scan: the joined AP must stay in it). */
@@ -198,8 +235,7 @@ void sta_beacon(UCHAR FAR *f, USHORT len, USHORT chan, short rssi, ULONG rxtime)
       for (i = 0; i < n->len; i++)
          n->ssid[i] = (char)e[2 + i];
    }
-   n->ielen = (blen > NET_IE_MAX) ? NET_IE_MAX : blen;
-   fmemcpy((UCHAR FAR *)n->ie, body, n->ielen);
+   n->ielen = keep_ies((UCHAR FAR *)n->ie, body, blen);
    n->seen = dd_ms();
 }
 
@@ -1207,7 +1243,17 @@ int sta_join(UCHAR FAR *want_bssid, USHORT any)
    for (pos = 0; pos < 32; pos++)
       g_jssid[pos] = (UCHAR)n->ssid[pos];
    g_jslen = n->len;
-   g_jreslen = (g_assoc_reslen > sizeof(g_jres)) ? (USHORT)sizeof(g_jres) : g_assoc_reslen;
+   {                                                   /* whole elements only: never hand on a cut one         */
+      USHORT pos = 0, l;
+
+      while ((USHORT)(pos + 2) <= g_assoc_reslen) {
+         l = (USHORT)(2 + g_assoc_res[pos + 1]);
+         if ((USHORT)(pos + l) > g_assoc_reslen || (USHORT)(pos + l) > sizeof(g_jres))
+            break;
+         pos = (USHORT)(pos + l);
+      }
+      g_jreslen = pos;
+   }
    fmemcpy((UCHAR FAR *)g_jres, (UCHAR FAR *)g_assoc_res, g_jreslen);
 
    if (hw_join_complete()) {
