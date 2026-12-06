@@ -1,6 +1,6 @@
 diff -ru a/src/drivers/driver_genmac.c b/src/drivers/driver_genmac.c
 --- a/src/drivers/driver_genmac.c	2026-12-06 18:23:38.793103942 +0100
-+++ b/src/drivers/driver_genmac.c	2026-12-06 18:23:47.318962218 +0100
++++ b/src/drivers/driver_genmac.c	2026-12-06 20:37:32.623753441 +0100
 @@ -17,6 +17,22 @@
  #include "common/ieee802_11_defs.h"
  #include "common/ieee802_11_common.h"
@@ -24,7 +24,17 @@ diff -ru a/src/drivers/driver_genmac.c b/src/drivers/driver_genmac.c
  
  /* include these here rather than include ntddndis.h */
  #define OID_802_3_MULTICAST_LIST                0x01010103
-@@ -854,6 +870,20 @@
+@@ -393,7 +409,8 @@
+ 	o->Length = len;
+                                                   // 20220313 AB test replaced all MSG_DEBUG with MSG_INFO
+ 	if (!PacketRequest(drv->adapter, FALSE, o)) {
+-		wpa_printf(MSG_INFO, "%s: oid=0x%x len (%d) failed",
++		wpa_printf(oid == OID_802_11_BSSID ? MSG_DEBUG : MSG_INFO,
++			   "%s: oid=0x%x len (%d) failed",
+ 			   __func__, oid, len);
+ 		os_free(buf);
+ 		return -1;
+@@ -854,6 +871,20 @@
  					       key, key_len);
  	}
  
@@ -45,7 +55,7 @@ diff -ru a/src/drivers/driver_genmac.c b/src/drivers/driver_genmac.c
  	len = 12 + 6 + 6 + 8 + key_len;
  
  	nkey = os_zalloc(len);
-@@ -999,6 +1029,36 @@
+@@ -999,6 +1030,36 @@
  			auth_mode = Ndis802_11AuthModeWPA;
  	}
  
@@ -82,7 +92,7 @@ diff -ru a/src/drivers/driver_genmac.c b/src/drivers/driver_genmac.c
  	switch (params->pairwise_suite) {
  	case WPA_CIPHER_CCMP:
  		encr = Ndis802_11Encryption3Enabled;
-@@ -1616,6 +1676,105 @@
+@@ -1616,6 +1677,105 @@
  }
  
  
@@ -188,7 +198,7 @@ diff -ru a/src/drivers/driver_genmac.c b/src/drivers/driver_genmac.c
  static void wpa_driver_genmac_get_capability(struct wpa_driver_ndis_data *drv)
  {
  	char buf[512];
-@@ -2011,6 +2170,7 @@
+@@ -2011,6 +2171,7 @@
  		return NULL;
  	}
  	wpa_driver_genmac_get_capability(drv);
@@ -196,7 +206,7 @@ diff -ru a/src/drivers/driver_genmac.c b/src/drivers/driver_genmac.c
  
  	/* Update per interface supported AKMs */
  	for (i = 0; i < WPA_IF_MAX; i++)
-@@ -2284,4 +2444,7 @@
+@@ -2284,4 +2445,7 @@
  		wpa_driver_genmac_get_scan_results;
  	wpa_driver_genmac_ops.get_interfaces = wpa_driver_genmac_get_interfaces;
  	wpa_driver_genmac_ops.scan2 = wpa_driver_genmac_scan;
@@ -246,3 +256,44 @@ diff -ru a/wpa_supplicant/.config b/wpa_supplicant/.config
 +
 +# WPA3-Personal (SAE) through the driver's external auth (mt7921-os2)
 +CONFIG_SAE=y
+diff -ru a/wpa_supplicant/wpa_supplicant.c b/wpa_supplicant/wpa_supplicant.c
+--- a/wpa_supplicant/wpa_supplicant.c	2026-12-06 18:23:39.000601573 +0100
++++ b/wpa_supplicant/wpa_supplicant.c	2026-12-06 20:37:32.621186754 +0100
+@@ -2880,6 +2880,37 @@
+ 	wpabuf_free(wpa_s->pending_eapol_rx);
+ 	wpa_s->pending_eapol_rx = NULL;
+ 
++#ifdef CONFIG_SAE
++	/*
++	 * Automatic WPA3 (mt7921-os2): a WPA-PSK network with a passphrase (as
++	 * the XWLAN widget configures it) also gets SAE when the driver does
++	 * SAE through external auth and this AP offers SAE with PMF capability
++	 * (WPA3-Personal or WPA2/WPA3 transition mode). SAE is then preferred
++	 * over PSK; a WPA2-only AP still gets plain WPA2-PSK.
++	 */
++	if (bss && (wpa_s->drv_flags & WPA_DRIVER_FLAGS_SAE) &&
++	    !(wpa_s->drv_flags & WPA_DRIVER_FLAGS_SME) &&
++	    ssid->key_mgmt == WPA_KEY_MGMT_PSK && ssid->passphrase) {
++		const u8 *rsn = wpa_bss_get_ie(bss, WLAN_EID_RSN);
++		struct wpa_ie_data ie;
++
++		if (rsn && wpa_parse_wpa_ie(rsn, 2 + rsn[1], &ie) == 0 &&
++		    (ie.key_mgmt & WPA_KEY_MGMT_SAE) &&
++		    (ie.capabilities & WPA_CAPABILITY_MFPC)) {
++			ssid->key_mgmt |= WPA_KEY_MGMT_SAE;
++			if (ssid->ieee80211w == NO_MGMT_FRAME_PROTECTION ||
++			    ssid->ieee80211w == MGMT_FRAME_PROTECTION_DEFAULT)
++				ssid->ieee80211w =
++					MGMT_FRAME_PROTECTION_OPTIONAL;
++			if (ssid->sae_pwe == SAE_PWE_NOT_SET)
++				ssid->sae_pwe = SAE_PWE_BOTH;
++			wpa_msg(wpa_s, MSG_INFO,
++				"Auto WPA3: " MACSTR " offers SAE, using WPA3-Personal",
++				MAC2STR(bss->bssid));
++		}
++	}
++#endif /* CONFIG_SAE */
++
+ 	if (ssid->mac_addr == WPAS_MAC_ADDR_STYLE_NOT_SET)
+ 		rand_style = wpa_s->conf->mac_addr;
+ 	else

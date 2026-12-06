@@ -409,7 +409,8 @@ static int ndis_get_oid(struct wpa_driver_ndis_data *drv, unsigned int oid,
 	o->Length = len;
                                                   // 20220313 AB test replaced all MSG_DEBUG with MSG_INFO
 	if (!PacketRequest(drv->adapter, FALSE, o)) {
-		wpa_printf(MSG_INFO, "%s: oid=0x%x len (%d) failed",
+		wpa_printf(oid == OID_802_11_BSSID ? MSG_DEBUG : MSG_INFO,
+			   "%s: oid=0x%x len (%d) failed",
 			   __func__, oid, len);
 		os_free(buf);
 		return -1;
