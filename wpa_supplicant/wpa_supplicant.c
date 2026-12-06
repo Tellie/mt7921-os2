@@ -2888,12 +2888,27 @@ void wpa_supplicant_associate(struct wpa_supplicant *wpa_s,
 	 * (WPA3-Personal or WPA2/WPA3 transition mode). SAE is then preferred
 	 * over PSK; a WPA2-only AP still gets plain WPA2-PSK.
 	 */
-	if (bss && (wpa_s->drv_flags & WPA_DRIVER_FLAGS_SAE) &&
+	if ((wpa_s->drv_flags & WPA_DRIVER_FLAGS_SAE) &&
 	    !(wpa_s->drv_flags & WPA_DRIVER_FLAGS_SME) &&
 	    ssid->key_mgmt == WPA_KEY_MGMT_PSK && ssid->passphrase) {
-		const u8 *rsn = wpa_bss_get_ie(bss, WLAN_EID_RSN);
+		struct wpa_bss *cand = bss, *b;
+		const u8 *rsn;
 		struct wpa_ie_data ie;
 
+		if (!cand) {
+			/* ap_scan=2 (XWLAN): the driver picks the AP; look at
+			 * the driver's scan list for this SSID */
+			wpa_supplicant_update_scan_results(wpa_s, NULL);
+			dl_list_for_each(b, &wpa_s->bss, struct wpa_bss, list) {
+				if (b->ssid_len == ssid->ssid_len &&
+				    os_memcmp(b->ssid, ssid->ssid,
+					      ssid->ssid_len) == 0) {
+					cand = b;
+					break;
+				}
+			}
+		}
+		rsn = cand ? wpa_bss_get_ie(cand, WLAN_EID_RSN) : NULL;
 		if (rsn && wpa_parse_wpa_ie(rsn, 2 + rsn[1], &ie) == 0 &&
 		    (ie.key_mgmt & WPA_KEY_MGMT_SAE) &&
 		    (ie.capabilities & WPA_CAPABILITY_MFPC)) {
@@ -2906,7 +2921,7 @@ void wpa_supplicant_associate(struct wpa_supplicant *wpa_s,
 				ssid->sae_pwe = SAE_PWE_BOTH;
 			wpa_msg(wpa_s, MSG_INFO,
 				"Auto WPA3: " MACSTR " offers SAE, using WPA3-Personal",
-				MAC2STR(bss->bssid));
+				MAC2STR(cand->bssid));
 		}
 	}
 #endif /* CONFIG_SAE */

@@ -239,7 +239,7 @@ diff -ru a/src/l2_packet/l2_packet_os2.c b/src/l2_packet/l2_packet_os2.c
  #include <sys/sysctl.h>
 diff -ru a/wpa_supplicant/.config b/wpa_supplicant/.config
 --- a/wpa_supplicant/.config	2026-12-06 18:23:38.948808962 +0100
-+++ b/wpa_supplicant/.config	2026-12-06 18:23:39.065663159 +0100
++++ b/wpa_supplicant/.config	2026-12-06 21:17:16.014628901 +0100
 @@ -415,7 +415,7 @@
  #CONFIG_DEBUG_LINUX_TRACING=y
  
@@ -249,17 +249,65 @@ diff -ru a/wpa_supplicant/.config b/wpa_supplicant/.config
  
  # Add support for writing debug log to Android logcat instead of standard
  # output
-@@ -615,3 +615,6 @@
+@@ -615,3 +615,7 @@
  # Opportunistic Wireless Encryption (OWE)
  # Experimental implementation of draft-harkins-owe-07.txt
  #CONFIG_OWE=y
 +
 +# WPA3-Personal (SAE) through the driver's external auth (mt7921-os2)
 +CONFIG_SAE=y
++CONFIG_WEP=y
+diff -ru a/wpa_supplicant/main.c b/wpa_supplicant/main.c
+--- a/wpa_supplicant/main.c	2026-12-06 18:23:38.977899814 +0100
++++ b/wpa_supplicant/main.c	2026-12-06 22:14:25.756490424 +0100
+@@ -368,6 +368,15 @@
+ 	}
+ 
+ 	exitcode = 0;
++#if defined(CONFIG_OS2) || defined(__OS2__)
++	/* mt7921-os2: XWLAN starts us without -f; SET WPA_DEBUG_FILE=C:\xwlan.log
++	 * (and WPA_DEBUG=1 for debug level) writes the log to a file anyway */
++	if (!params.wpa_debug_file_path && getenv("WPA_DEBUG_FILE")) {
++		params.wpa_debug_file_path = getenv("WPA_DEBUG_FILE");
++		if (getenv("WPA_DEBUG") && params.wpa_debug_level > MSG_DEBUG)
++			params.wpa_debug_level = MSG_DEBUG;
++	}
++#endif /* CONFIG_OS2 */
+ 	global = wpa_supplicant_init(&params);
+ 	if (global == NULL) {
+ 		wpa_printf(MSG_ERROR, "Failed to initialize wpa_supplicant");
+diff -ru a/wpa_supplicant/notify.c b/wpa_supplicant/notify.c
+--- a/wpa_supplicant/notify.c	2026-12-06 18:23:38.980985860 +0100
++++ b/wpa_supplicant/notify.c	2026-12-06 22:38:09.827051262 +0100
+@@ -381,8 +381,13 @@
+ 	 */
+ 	if (!ssid->p2p_group && wpa_s->global->p2p_group_formation != wpa_s) {
+ 		wpas_dbus_register_network(wpa_s, ssid);
++#if !defined(__OS2__)
++		/* not on OS/2: XWLAN sends its commands on its attached
++		 * (monitor) socket and takes this event, sent before the
++		 * ADD_NETWORK reply, for the reply (mt7921-os2) */
+ 		wpa_msg_ctrl(wpa_s, MSG_INFO, WPA_EVENT_NETWORK_ADDED "%d",
+ 			     ssid->id);
++#endif
+ 	}
+ }
+ 
+@@ -442,8 +447,10 @@
+ 	if (!ssid->p2p_group && wpa_s->global->p2p_group_formation != wpa_s &&
+ 	    !wpa_s->p2p_mgmt) {
+ 		wpas_dbus_unregister_network(wpa_s, ssid->id);
++#if !defined(__OS2__)
+ 		wpa_msg_ctrl(wpa_s, MSG_INFO, WPA_EVENT_NETWORK_REMOVED "%d",
+ 			     ssid->id);
++#endif
+ 	}
+ 	if (network_is_persistent_group(ssid))
+ 		wpas_notify_persistent_group_removed(wpa_s, ssid);
 diff -ru a/wpa_supplicant/wpa_supplicant.c b/wpa_supplicant/wpa_supplicant.c
 --- a/wpa_supplicant/wpa_supplicant.c	2026-12-06 18:23:39.000601573 +0100
-+++ b/wpa_supplicant/wpa_supplicant.c	2026-12-06 20:37:32.621186754 +0100
-@@ -2880,6 +2880,37 @@
++++ b/wpa_supplicant/wpa_supplicant.c	2026-12-06 22:38:09.829331466 +0100
+@@ -2880,6 +2880,52 @@
  	wpabuf_free(wpa_s->pending_eapol_rx);
  	wpa_s->pending_eapol_rx = NULL;
  
@@ -271,12 +319,27 @@ diff -ru a/wpa_supplicant/wpa_supplicant.c b/wpa_supplicant/wpa_supplicant.c
 +	 * (WPA3-Personal or WPA2/WPA3 transition mode). SAE is then preferred
 +	 * over PSK; a WPA2-only AP still gets plain WPA2-PSK.
 +	 */
-+	if (bss && (wpa_s->drv_flags & WPA_DRIVER_FLAGS_SAE) &&
++	if ((wpa_s->drv_flags & WPA_DRIVER_FLAGS_SAE) &&
 +	    !(wpa_s->drv_flags & WPA_DRIVER_FLAGS_SME) &&
 +	    ssid->key_mgmt == WPA_KEY_MGMT_PSK && ssid->passphrase) {
-+		const u8 *rsn = wpa_bss_get_ie(bss, WLAN_EID_RSN);
++		struct wpa_bss *cand = bss, *b;
++		const u8 *rsn;
 +		struct wpa_ie_data ie;
 +
++		if (!cand) {
++			/* ap_scan=2 (XWLAN): the driver picks the AP; look at
++			 * the driver's scan list for this SSID */
++			wpa_supplicant_update_scan_results(wpa_s, NULL);
++			dl_list_for_each(b, &wpa_s->bss, struct wpa_bss, list) {
++				if (b->ssid_len == ssid->ssid_len &&
++				    os_memcmp(b->ssid, ssid->ssid,
++					      ssid->ssid_len) == 0) {
++					cand = b;
++					break;
++				}
++			}
++		}
++		rsn = cand ? wpa_bss_get_ie(cand, WLAN_EID_RSN) : NULL;
 +		if (rsn && wpa_parse_wpa_ie(rsn, 2 + rsn[1], &ie) == 0 &&
 +		    (ie.key_mgmt & WPA_KEY_MGMT_SAE) &&
 +		    (ie.capabilities & WPA_CAPABILITY_MFPC)) {
@@ -289,7 +352,7 @@ diff -ru a/wpa_supplicant/wpa_supplicant.c b/wpa_supplicant/wpa_supplicant.c
 +				ssid->sae_pwe = SAE_PWE_BOTH;
 +			wpa_msg(wpa_s, MSG_INFO,
 +				"Auto WPA3: " MACSTR " offers SAE, using WPA3-Personal",
-+				MAC2STR(bss->bssid));
++				MAC2STR(cand->bssid));
 +		}
 +	}
 +#endif /* CONFIG_SAE */

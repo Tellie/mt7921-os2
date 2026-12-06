@@ -32,3 +32,17 @@ Files to copy into the wpa_supplicant-os2 tree:
 
     driver_genmac.c  -> src\drivers\driver_genmac.c
     wpa_supplicant.c -> wpa_supplicant\wpa_supplicant.c
+    notify.c         -> wpa_supplicant\notify.c
+    main.c           -> wpa_supplicant\main.c
+
+and add `CONFIG_SAE=y` and `CONFIG_WEP=y` to `.config`, `NEED_SME=y` to the GenMAC
+block of `src\drivers\drivers.mak`.
+
+XWLAN compatibility: XWLAN sends its commands on its attached (monitor) socket. Newer
+wpa_supplicant versions send CTRL-EVENT-NETWORK-ADDED / -REMOVED to monitors before the
+ADD_NETWORK reply; XWLAN takes that event for the reply and stops configuring the
+network. On OS/2 these two events are not sent. With XWLAN's ap_scan=2 the automatic
+WPA3 step looks up the SSID in the driver's scan list.
+
+Debug log when XWLAN starts wpa_supplicant: `SET WPA_DEBUG_FILE=C:\xwlan.log` and
+`SET WPA_DEBUG=1` in CONFIG.SYS.
