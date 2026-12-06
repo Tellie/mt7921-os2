@@ -343,6 +343,9 @@ static void build_status(void)
    ps("LINK="); ps(g_joined ? "JOINED " : "none "); ph(g_jch, 2); ps(" AID="); ph(g_jaid, 4);
    ps(" JFAIL="); ph(g_jfail, 2); ps(g_open_net ? " OPEN" : " RSN"); ps(g_ptk_on ? " PTK" : " nokey");
    ps(g_authorized ? " AUTHORIZED" : ""); ps(g_jhe ? " HE" : ""); ps(g_jht ? (g_j80 ? " VHT80" : (g_j40 ? " HT40" : " HT20")) : " legacy"); ps(" NSS="); ph(g_jnss, 1); ps(" SCO="); ph(g_jsco, 1); nl();
+   ps("WPA3 (SAE by the supplicant, PMF) assoc-ie="); ph(g_aielen, 2); ps(g_sae ? " SAE" : " PSK/builtin");
+   ps(g_sae_wait ? " WAITING" : ""); ps(g_mfp ? " PMF" : " noPMF"); ps(" sae-rx="); ph(g_sae_rx, 4);
+   ps(" sae-tx="); ph(g_sae_tx, 4); ps(" ev-lost="); ph(g_ev_lost, 4); ps(" sa-query="); ph(g_saq, 4); nl();
    ps("WIDTH maxwidth="); ph(g_maxw, 1); ps(" maxnss="); ph(g_maxnss, 1);
    if (g_jnet) {
       ps(" ap: vhtcaps="); ph(g_jnet->vht, 1); ps(" vht80="); ph(g_jnet->vhtw, 1); ps(" centre="); ph(g_jnet->vcf0, 2);

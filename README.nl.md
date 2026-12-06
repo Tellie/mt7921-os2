@@ -19,7 +19,7 @@ Het stuurprogramma bestaat uit twee delen:
 
 Paul wilde de merken gescheiden houden. Daarom is dit een apart stuurprogramma dat zijn code als basis gebruikt.
 
-## Stand van zaken (v0.54)
+## Stand van zaken (v0.55)
 
 Werkt op de HP Victus, dagelijks in gebruik:
 
@@ -122,3 +122,10 @@ old/        het losse MT7921.OS2 v0.01-v0.20 en het testprogramma wrndtest
 GPL-2.0-only (`COPYING`), vanwege de OS/2-kant uit het iwlwifi-stuurprogramma. De mt76-code waar het chip-deel op
 gebaseerd is valt onder ISC en is daarmee verenigbaar. De firmware is van MediaTek en wordt apart verspreid onder
 een eigen licentie. Zie `PROVENANCE.md`.
+
+## WPA3 (experimenteel, v0.55)
+
+WPA3-Personal (SAE) met PMF vraagt een wpa_supplicant die gebouwd is met de patch in
+`wpa_supplicant/` (zie `wpa_supplicant/README.md`). De driver laat de SAE-uitwisseling over
+aan wpa_supplicant ("external auth"); de gewone wpa_supplicant (XWLAN) werkt gewoon met WPA2.
+De statusregel `WPA3` toont de toestand (assoc-ie, SAE, PMF, sae-rx/sae-tx).

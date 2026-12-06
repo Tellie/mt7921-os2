@@ -1,0 +1,248 @@
+diff -ru a/src/drivers/driver_genmac.c b/src/drivers/driver_genmac.c
+--- a/src/drivers/driver_genmac.c	2026-12-06 18:23:38.793103942 +0100
++++ b/src/drivers/driver_genmac.c	2026-12-06 18:23:47.318962218 +0100
+@@ -17,6 +17,22 @@
+ #include "common/ieee802_11_defs.h"
+ #include "common/ieee802_11_common.h"
+ #include "driver_ndis.h"
++#include "common/wpa_common.h"
++
++/* WPA3 (SAE external auth) / PMF private OIDs of the mt7921-os2 driver: see wpa_driver_genmac_mt_caps() */
++#define OID_MT_CAPS        0xFFFFFF40  /* GET u32: 1 = SAE external auth, 2 = BIP (PMF) */
++#define OID_MT_ASSOC_IE    0xFFFFFF41  /* SET: RSN (+RSNXE) elements for the association request */
++#define OID_MT_EVENT       0xFFFFFF42  /* GET: type, 0, len(le16), data; 0 bytes = none */
++#define OID_MT_MLME_TX     0xFFFFFF43  /* SET: an authentication frame to send */
++#define OID_MT_EXTAUTH_ST  0xFFFFFF44  /* SET: le16 SAE status, 0 = associate now */
++#define OID_MT_IGTK        0xFFFFFF45  /* SET: key index (u32), IGTK (16) */
++
++static u32 mt_caps;
++static int mt_ev_active;
++static struct os_reltime mt_ev_until;
++static unsigned int mt_akm = RSN_AUTH_KEY_MGMT_SAE;
++static void wpa_driver_genmac_mt_ev_timeout(void *eloop_ctx, void *timeout_ctx);
++static void wpa_driver_genmac_poll(void *priv);
+ 
+ /* include these here rather than include ntddndis.h */
+ #define OID_802_3_MULTICAST_LIST                0x01010103
+@@ -854,6 +870,20 @@
+ 					       key, key_len);
+ 	}
+ 
++	if (alg == WPA_ALG_BIP_CMAC_128 || alg == WPA_ALG_BIP_GMAC_128 ||
++	    alg == WPA_ALG_BIP_GMAC_256 || alg == WPA_ALG_BIP_CMAC_256) {
++		u8 b[20];
++
++		if (!(mt_caps & 2) || alg != WPA_ALG_BIP_CMAC_128 ||
++		    key_len != 16)
++			return 0; /* PMF without the driver's help: ignore */
++		os_memset(b, 0, sizeof(b));
++		b[0] = (u8) key_idx;
++		os_memcpy(b + 4, key, 16);
++		return ndis_set_oid(drv, OID_MT_IGTK, (const char *) b,
++				    sizeof(b));
++	}
++
+ 	len = 12 + 6 + 6 + 8 + key_len;
+ 
+ 	nkey = os_zalloc(len);
+@@ -999,6 +1029,36 @@
+ 			auth_mode = Ndis802_11AuthModeWPA;
+ 	}
+ 
++	if (mt_caps) {
++		/* our RSN element (AKM, PMF bits, PMKID) and RSNXE go into the
++		 * association request as they are */
++		if (params->wpa_ie && params->wpa_ie_len &&
++		    params->wpa_ie[0] == WLAN_EID_RSN)
++			ndis_set_oid(drv, OID_MT_ASSOC_IE,
++				     (const char *) params->wpa_ie,
++				     params->wpa_ie_len);
++		else
++			ndis_set_oid(drv, OID_MT_ASSOC_IE, "", 0);
++		if ((mt_caps & 1) && wpa_key_mgmt_sae(params->key_mgmt_suite)) {
++			auth_mode = Ndis802_11AuthModeWPA2PSK;
++			if (params->key_mgmt_suite == WPA_KEY_MGMT_FT_SAE)
++				mt_akm = RSN_AUTH_KEY_MGMT_FT_SAE;
++			else if (params->key_mgmt_suite ==
++				 WPA_KEY_MGMT_SAE_EXT_KEY)
++				mt_akm = RSN_AUTH_KEY_MGMT_SAE_EXT_KEY;
++			else
++				mt_akm = RSN_AUTH_KEY_MGMT_SAE;
++			mt_ev_active = 1;
++			os_get_reltime(&mt_ev_until);
++			mt_ev_until.sec += 10;
++			eloop_cancel_timeout(wpa_driver_genmac_mt_ev_timeout,
++					     drv, NULL);
++			eloop_register_timeout(0, 10000,
++					       wpa_driver_genmac_mt_ev_timeout,
++					       drv, NULL);
++		}
++	}
++
+ 	switch (params->pairwise_suite) {
+ 	case WPA_CIPHER_CCMP:
+ 		encr = Ndis802_11Encryption3Enabled;
+@@ -1616,6 +1676,105 @@
+ }
+ 
+ 
++
++/*
++ * WPA3-Personal (SAE) and PMF for the native MT7921 OS/2 driver (and any GenMAC
++ * driver that answers the private OIDs below): the driver stops its join after
++ * the channel is set and asks for "external authentication" as Linux full-MAC
++ * drivers do; the SAE commit/confirm frames go through OID_MT_MLME_TX and the
++ * AP's answers come back as events. 2026, Elbert Pol / mt7921-os2 (BSD licence,
++ * like the rest of this file).
++ */
++
++static void wpa_driver_genmac_mt_caps(struct wpa_driver_ndis_data *drv)
++{
++	u32 v = 0;
++
++	if (ndis_get_oid(drv, OID_MT_CAPS, (char *) &v, sizeof(v)) != 4)
++		return;
++	mt_caps = v;
++	wpa_printf(MSG_INFO, "NDIS: driver private caps 0x%x", v);
++	if (v & 1) {
++		drv->capa.flags |= WPA_DRIVER_FLAGS_SAE;
++		drv->capa.key_mgmt |= WPA_DRIVER_CAPA_KEY_MGMT_SAE;
++	}
++	if (v & 2)
++		drv->capa.enc |= WPA_DRIVER_CAPA_ENC_BIP;
++}
++
++static void wpa_driver_genmac_mt_ev_timeout(void *eloop_ctx, void *timeout_ctx)
++{
++	struct wpa_driver_ndis_data *drv = eloop_ctx;
++	u8 buf[512];
++	int n, guard = 8;
++	union wpa_event_data ev;
++	struct os_reltime now;
++
++	while (guard-- > 0) {
++		u16 len;
++
++		n = ndis_get_oid(drv, OID_MT_EVENT, (char *) buf, sizeof(buf));
++		if (n < 4)
++			break;
++		len = WPA_GET_LE16(buf + 2);
++		if (4 + len > n)
++			break;
++		os_memset(&ev, 0, sizeof(ev));
++		if (buf[0] == 1 && len >= 7 && 7 + buf[4 + 6] <= len) {
++			wpa_printf(MSG_INFO, "NDIS: external auth (SAE) start "
++				   MACSTR, MAC2STR(buf + 4));
++			ev.external_auth.action = EXT_AUTH_START;
++			ev.external_auth.bssid = buf + 4;
++			ev.external_auth.ssid = buf + 4 + 7;
++			ev.external_auth.ssid_len = buf[4 + 6];
++			ev.external_auth.key_mgmt_suite = mt_akm;
++			wpa_supplicant_event(drv->ctx, EVENT_EXTERNAL_AUTH, &ev);
++		} else if (buf[0] == 2 && len >= 24) {
++			ev.rx_mgmt.frame = buf + 4;
++			ev.rx_mgmt.frame_len = len;
++			wpa_supplicant_event(drv->ctx, EVENT_RX_MGMT, &ev);
++		} else if (buf[0] == 3) {
++			wpa_printf(MSG_INFO, "NDIS: driver gave up waiting for SAE");
++			mt_ev_active = 0;
++		}
++	}
++	os_get_reltime(&now);
++	if (mt_ev_active && os_reltime_before(&now, &mt_ev_until))
++		eloop_register_timeout(0, 10000, wpa_driver_genmac_mt_ev_timeout,
++				       drv, NULL);
++	else
++		mt_ev_active = 0;
++}
++
++static int wpa_driver_genmac_send_mlme(void *priv, const u8 *data,
++				       size_t data_len, int noack,
++				       unsigned int freq, const u16 *csa_offs,
++				       size_t csa_offs_len, int no_encrypt,
++				       unsigned int wait, int link_id)
++{
++	struct wpa_driver_ndis_data *drv = priv;
++
++	return ndis_set_oid(drv, OID_MT_MLME_TX, (const char *) data,
++			    data_len);
++}
++
++static int wpa_driver_genmac_send_external_auth_status(
++	void *priv, struct external_auth *params)
++{
++	struct wpa_driver_ndis_data *drv = priv;
++	u8 st[2];
++	int ret;
++
++	WPA_PUT_LE16(st, params->status);
++	wpa_printf(MSG_INFO, "NDIS: external auth status %u", params->status);
++	ret = ndis_set_oid(drv, OID_MT_EXTAUTH_ST, (const char *) st, 2);
++	mt_ev_active = 0;
++	/* the driver associated inside that request: look at once */
++	wpa_driver_genmac_poll(drv);
++	return ret;
++}
++
++
+ static void wpa_driver_genmac_get_capability(struct wpa_driver_ndis_data *drv)
+ {
+ 	char buf[512];
+@@ -2011,6 +2170,7 @@
+ 		return NULL;
+ 	}
+ 	wpa_driver_genmac_get_capability(drv);
++	wpa_driver_genmac_mt_caps(drv);
+ 
+ 	/* Update per interface supported AKMs */
+ 	for (i = 0; i < WPA_IF_MAX; i++)
+@@ -2284,4 +2444,7 @@
+ 		wpa_driver_genmac_get_scan_results;
+ 	wpa_driver_genmac_ops.get_interfaces = wpa_driver_genmac_get_interfaces;
+ 	wpa_driver_genmac_ops.scan2 = wpa_driver_genmac_scan;
++	wpa_driver_genmac_ops.send_mlme = wpa_driver_genmac_send_mlme;
++	wpa_driver_genmac_ops.send_external_auth_status =
++		wpa_driver_genmac_send_external_auth_status;
+ }
+diff -ru a/src/drivers/drivers.mak b/src/drivers/drivers.mak
+--- a/src/drivers/drivers.mak	2026-12-06 18:23:38.800600974 +0100
++++ b/src/drivers/drivers.mak	2026-12-06 18:23:39.065575501 +0100
+@@ -127,6 +127,7 @@
+ ifdef CONFIG_DRIVER_GENMAC
+ DRV_WPA_CFLAGS += -DCONFIG_DRIVER_GENMAC -I../src/drivers
+ DRV_WPA_OBJS += ../src/drivers/driver_genmac.o ../src/drivers/packet32.o
++NEED_SME=y
+ endif
+ 
+ ifdef NEED_RFKILL
+diff -ru a/src/l2_packet/l2_packet_os2.c b/src/l2_packet/l2_packet_os2.c
+--- a/src/l2_packet/l2_packet_os2.c	2026-12-06 18:23:38.827272776 +0100
++++ b/src/l2_packet/l2_packet_os2.c	2026-12-06 18:23:39.065747989 +0100
+@@ -9,7 +9,7 @@
+  */
+ 
+ #include "includes.h"
+-#include <pcap.h>
++//#include <pcap.h>
+ 
+ //#include <sys/ioctl.h>		// 20220126 AB not needed anymore
+ #include <sys/sysctl.h>
+diff -ru a/wpa_supplicant/.config b/wpa_supplicant/.config
+--- a/wpa_supplicant/.config	2026-12-06 18:23:38.948808962 +0100
++++ b/wpa_supplicant/.config	2026-12-06 18:23:39.065663159 +0100
+@@ -415,7 +415,7 @@
+ #CONFIG_DEBUG_LINUX_TRACING=y
+ 
+ # debug via pipe on OS/2 (PMPrintf)
+-CONFIG_PMPRINTF=y
++#CONFIG_PMPRINTF=y
+ 
+ # Add support for writing debug log to Android logcat instead of standard
+ # output
+@@ -615,3 +615,6 @@
+ # Opportunistic Wireless Encryption (OWE)
+ # Experimental implementation of draft-harkins-owe-07.txt
+ #CONFIG_OWE=y
++
++# WPA3-Personal (SAE) through the driver's external auth (mt7921-os2)
++CONFIG_SAE=y

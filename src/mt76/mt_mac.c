@@ -31,6 +31,7 @@ static ULONG g_tim_t;
 static UCHAR  g_roc_token;
 static net_t *g_mnet;
 #define TXF_FIXED    0x0100                         /* basic rate (management, EAPOL)                       */
+static UCHAR g_gtk[16], g_gtk_idx, g_gtk_ok;      /* the last group key: the IGTK command repeats it      */
 static int tx0(UCHAR FAR *hdr, USHORT hlen, UCHAR FAR *body, USHORT blen, USHORT flags, UCHAR wcid);                               /* the AP of the current join                         */
 static USHORT g_txlk;
 UCHAR  g_txba = 1;                                   /* transmit block-ack sessions ('echo txba 0|1')        */
@@ -371,6 +372,15 @@ int hw_mgmt_tx(UCHAR FAR *f, USHORT len)
    if (len < 24)
       return -1;
    return tx0(f, 24, f + 24, (USHORT)(len - 24), TXF_FIXED, AP_WCID);
+}
+
+/* A robust management frame (action, deauthentication) after the pairwise key, with PMF (802.11w): the
+ * station has set the Protected bit; the MAC encrypts it with the WTBL key like a data frame. */
+int hw_mgmt_tx_prot(UCHAR FAR *f, USHORT len)
+{
+   if (len < 24)
+      return -1;
+   return tx0(f, 24, f + 24, (USHORT)(len - 24), TXF_FIXED | HWTX_PROTECT, AP_WCID);
 }
 
 int hw_data_tx(UCHAR FAR *hdr, USHORT hlen, UCHAR FAR *body, USHORT blen, USHORT flags)
@@ -766,7 +776,7 @@ int hw_join_prepare(net_t *n)
    }
    g_roc_token++;
    g_roc_granted = 0;
-   if (roc(1, n->ch, 4000) >= ST_NOTX)
+   if (roc(1, n->ch, g_sae ? 9000 : 4000) >= ST_NOTX)   /* SAE: the supplicant's exchange comes first */
       return -1;
    g_roc_held = 1;
    if (hw_wait(&g_roc_granted, 1000)) {
@@ -806,6 +816,7 @@ int hw_join_complete(void)
 void hw_leave(void)
 {
    g_txagg_on = 0;
+   g_gtk_ok = 0;
    roc_release();
    if (g_mnet && g_hw_ready)
       bss_info(0);
@@ -838,6 +849,35 @@ static int key_cmd(UCHAR FAR *key, USHORT pairwise, UCHAR idx, int add)
    return uni(MCU_UNI_CMD_STA_REC_UPDATE, 16) ? -1 : 0;
 }
 
+
+/* PMF: the IGTK (BIP-CMAC-128) for our BSS entry, sent with the group key as two ciphers in one STA_REC_KEY_V2
+ * (mt76_connac_mcu_sta_key_tlv with the BIP key, as Sigurd Fastenrath's MT7922 driver does it). */
+int hw_igtk_set(UCHAR FAR *igtk, UCHAR idx)
+{
+   if (!g_hw_ready || !g_gtk_ok)
+      return -1;
+   pl_zero(88);
+   g_pl[1] = OWN_WCID;
+   pl16(2, 1);
+   g_pl[4] = 1;
+   g_pl[5] = 0x0E;
+   pl16(8, 0x11); pl16(10, 80);                     /* STA_REC_KEY_V2, two sec_key entries                 */
+   g_pl[12] = 0;                                    /* SET_KEY                                             */
+   g_pl[13] = 2;                                    /* n_cipher                                            */
+   g_pl[16] = 5;                                    /* entry 1: the group key, CCMP                        */
+   g_pl[17] = 36;
+   g_pl[18] = g_gtk_idx;
+   g_pl[19] = 16;
+   fmemcpy((UCHAR FAR *)g_pl + 20, (UCHAR FAR *)g_gtk, 16);
+   g_pl[52] = 10;                                   /* entry 2: MCU_CIPHER_BIP_CMAC_128                    */
+   g_pl[53] = 36;
+   g_pl[54] = idx;
+   g_pl[55] = 16;
+   fmemcpy((UCHAR FAR *)g_pl + 56, igtk, 16);
+   hw_note('I', idx);
+   return uni(MCU_UNI_CMD_STA_REC_UPDATE, 88) ? -1 : 0;
+}
+
 int hw_key_set(UCHAR FAR *key, USHORT klen, USHORT pairwise, UCHAR idx)
 {
    int rc;
@@ -854,6 +894,11 @@ int hw_key_set(UCHAR FAR *key, USHORT klen, USHORT pairwise, UCHAR idx)
       g_key_wait = (USHORT)(dd_ms() - t0);
    }
    hw_note((UCHAR)(pairwise ? 'K' : 'G'), idx);
+   if (!pairwise) {
+      fmemcpy((UCHAR FAR *)g_gtk, key, 16);
+      g_gtk_idx = idx;
+      g_gtk_ok = 1;
+   }
    rc = key_cmd(key, pairwise, idx, 1);
    if (pairwise)
       roc_release();                                /* Linux keeps the JOIN ROC until the port is open     */

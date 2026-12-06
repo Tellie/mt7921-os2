@@ -67,6 +67,13 @@ void   sta_set_want(UCHAR FAR *ssid, UCHAR len, USHORT open);
 int    sta_join(UCHAR FAR *want_bssid, USHORT any_bssid);   /* 0 = associated                              */
 void   sta_leave(void);
 void   sta_poll(void);
+extern UCHAR  g_sae, g_sae_wait, g_mfp;          /* WPA3: SAE AKM chosen, waiting for the supplicant, PMF on   */
+extern USHORT g_ev_lost, g_sae_rx, g_sae_tx, g_saq, g_aielen;
+int    sta_set_assoc_ie(UCHAR FAR *ie, USHORT len);
+USHORT sta_ev_get(UCHAR FAR *dst, USHORT max);
+int    sta_mlme_tx(UCHAR FAR *f, USHORT len);
+int    sta_sae_status(USHORT status);
+int    sta_igtk_add(UCHAR FAR *key, UCHAR idx);
 short  sta_rssi(void);
 int    sta_key_add(UCHAR FAR *key, USHORT klen, USHORT pairwise, UCHAR idx);
 int    sta_key_remove(USHORT pairwise, UCHAR idx);

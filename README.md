@@ -18,7 +18,7 @@ The driver has two parts:
 
 Paul asked to keep the brands apart, so this is a separate driver that uses his code as its base.
 
-## Status (v0.54)
+## Status (v0.55)
 
 Works on the HP Victus, daily use:
 
@@ -119,3 +119,10 @@ old/        the stand-alone MT7921.OS2 v0.01-v0.20 and its test tool wrndtest
 GPL-2.0-only (`COPYING`), because of the OS/2 side from the iwlwifi driver. The mt76 code the back end follows is
 ISC licensed and compatible with that. The firmware is MediaTek's, distributed separately under its own licence.
 See `PROVENANCE.md`.
+
+## WPA3 (experimental, v0.55)
+
+WPA3-Personal (SAE) with PMF needs a wpa_supplicant built with the patch in `wpa_supplicant/`
+(see `wpa_supplicant/README.md`). The driver asks wpa_supplicant to do the SAE exchange
+("external auth"); the stock wpa_supplicant (XWLAN) keeps working with WPA2 as before.
+The `WPA3` status line shows the state (assoc-ie, SAE, PMF, sae-rx/sae-tx).

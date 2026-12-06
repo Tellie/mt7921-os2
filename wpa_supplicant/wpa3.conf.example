@@ -1,0 +1,11 @@
+# WPA3-Personal (SAE) test configuration for the mt7921-os2 driver (v0.55+)
+# and wpa_supplicant built with wpa3-genmac.patch.
+# Start (CMD.EXE, after stopping the wpa_supplicant that XWLAN started):
+#   wpa_supplicant -i lan1 -D genmac -c C:\wpa3.conf -d
+network={
+	ssid="Odido-051923"
+	key_mgmt=SAE
+	sae_password="YOUR-WIFI-PASSWORD"
+	ieee80211w=2
+	sae_pwe=2
+}

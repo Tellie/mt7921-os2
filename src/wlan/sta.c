@@ -42,6 +42,108 @@ static USHORT g_want_open;
 static UCHAR  g_target[6];
 static USHORT g_joining, g_prepared, g_seq;
 static UCHAR  g_frame[300];
+
+/* ---- WPA3-Personal (SAE) and PMF (802.11w) -------------------------------------------------------------------
+ * The SAE exchange is done by wpa_supplicant (driver_genmac with WPA_DRIVER_FLAGS_SAE, "external auth" as on
+ * Linux full-MAC drivers): the join stops after the channel is prepared and queues an EXT_AUTH event; the
+ * supplicant sends its commit / confirm frames through a private OID and gets the AP's authentication frames as
+ * events; its status OID then lets the join continue with the association. The RSN element (and RSNXE) of the
+ * association request is the supplicant's own (private OID), so AKM, PMKID and the PMF bits are what it expects. */
+UCHAR  g_aie[96];                                      /* the supplicant's RSN (+ RSNXE) elements, 0 = built-in */
+USHORT g_aielen;
+UCHAR  g_sae, g_sae_wait, g_mfp;                       /* SAE AKM chosen; waiting for the supplicant; PMF on    */
+static ULONG  g_sae_t0;
+#define EV_N    4
+#define EV_MAX  400
+static UCHAR  g_ev[EV_N][EV_MAX];                      /* event: type, 0, len lo, len hi, data              */
+static USHORT g_ev_h, g_ev_t;
+USHORT g_ev_lost, g_sae_rx, g_sae_tx, g_saq;
+
+static void ev_put(UCHAR type, UCHAR FAR *a, USHORT alen, UCHAR FAR *b, USHORT blen)
+{
+   UCHAR FAR *e;
+
+   if ((USHORT)(g_ev_h - g_ev_t) >= EV_N || 4 + alen + blen > EV_MAX) {
+      g_ev_lost++;
+      return;
+   }
+   e = (UCHAR FAR *)g_ev[g_ev_h % EV_N];
+   e[0] = type; e[1] = 0;
+   e[2] = (UCHAR)(alen + blen); e[3] = (UCHAR)((alen + blen) >> 8);
+   if (alen) fmemcpy(e + 4, a, alen);
+   if (blen) fmemcpy(e + 4 + alen, b, blen);
+   g_ev_h++;
+}
+
+/* Private OID 0xFFFFFF42: the next event (0 bytes = none). 1 = EXT_AUTH start: BSSID, SSID length, SSID;
+ * 2 = an authentication frame from the AP (whole 802.11 frame); 3 = EXT_AUTH aborted (timeout). */
+USHORT sta_ev_get(UCHAR FAR *dst, USHORT max)
+{
+   UCHAR FAR *e;
+   USHORT n;
+
+   if (g_ev_h == g_ev_t)
+      return 0;
+   e = (UCHAR FAR *)g_ev[g_ev_t % EV_N];
+   n = (USHORT)(4 + (e[2] | (e[3] << 8)));
+   if (n > max)
+      return 0;
+   fmemcpy(dst, e, n);
+   g_ev_t++;
+   return n;
+}
+
+static int akm_sae(UCHAR FAR *ie, USHORT len)         /* the RSN element's (single) AKM is SAE / FT-SAE / SAE-EXT */
+{
+   USHORT p, n;
+
+   if (len < 2 + 2 + 4 + 2 || ie[0] != 48)
+      return 0;
+   p = 2 + 2 + 4;                                      /* version, group cipher                              */
+   n = (USHORT)(ie[p] | (ie[p + 1] << 8));
+   p = (USHORT)(p + 2 + 4 * n);                        /* pairwise ciphers                                   */
+   if (p + 2 + 4 > len)
+      return 0;
+   p += 2;
+   return ie[p] == 0x00 && ie[p + 1] == 0x0F && ie[p + 2] == 0xAC &&
+          (ie[p + 3] == 8 || ie[p + 3] == 9 || ie[p + 3] == 24);
+}
+
+static UCHAR rsn_mfpc(UCHAR FAR *ie, USHORT len)       /* RSN capabilities bit 7 (MFP capable)                */
+{
+   USHORT p, n;
+
+   if (len < 4 || ie[0] != 48)
+      return 0;
+   p = 2 + 2 + 4;
+   if (p + 2 > len) return 0;
+   n = (USHORT)(ie[p] | (ie[p + 1] << 8)); p = (USHORT)(p + 2 + 4 * n);
+   if (p + 2 > len) return 0;
+   n = (USHORT)(ie[p] | (ie[p + 1] << 8)); p = (USHORT)(p + 2 + 4 * n);
+   if (p + 2 > len) return 0;
+   return (UCHAR)((ie[p] & 0x80) != 0);
+}
+
+/* Private OID 0xFFFFFF41: the RSN element(s) for the next association request (empty = the built-in WPA2 one). */
+int sta_set_assoc_ie(UCHAR FAR *ie, USHORT len)
+{
+   USHORT p = 0;
+
+   if (len > sizeof(g_aie))
+      return -1;
+   while (p + 2 <= len) {                              /* whole elements only                                */
+      if (p + 2 + ie[p + 1] > len)
+         return -1;
+      p = (USHORT)(p + 2 + ie[p + 1]);
+   }
+   if (p != len)
+      return -1;
+   fmemcpy((UCHAR FAR *)g_aie, ie, len);
+   g_aielen = len;
+   g_sae = (UCHAR)(len && akm_sae((UCHAR FAR *)g_aie, (USHORT)(2 + g_aie[1])));
+   return 0;
+}
+
 static UCHAR  g_hdr[26];
 
 
@@ -311,12 +413,22 @@ static int tx_auth(void)
    return hw_mgmt_tx((UCHAR FAR *)g_frame, 30);
 }
 
+/* A robust management frame: protected once PMF is on and the pairwise key is in. */
+static int mgmt_tx_r(UCHAR FAR *f, USHORT len)
+{
+   if (g_mfp && g_ptk_on) {
+      f[1] |= 0x40;
+      return hw_mgmt_tx_prot(f, len);
+   }
+   return hw_mgmt_tx(f, len);
+}
+
 static int tx_deauth(void)
 {
    mgmt_hdr(0xC0);
    g_frame[24] = 3;                                    /* reason 3: leaving                                 */
    g_frame[25] = 0;
-   return hw_mgmt_tx((UCHAR FAR *)g_frame, 26);
+   return mgmt_tx_r((UCHAR FAR *)g_frame, 26);
 }
 
 /* ---- receive aggregation (A-MPDU, block-ack sessions) ---------------------------------------------------------
@@ -512,7 +624,7 @@ static void tx_addba_resp(UCHAR FAR *req, USHORT status, USHORT params)
    put16((UCHAR FAR *)f + 27, status);
    put16((UCHAR FAR *)f + 29, params);
    f[31] = req[24 + 5]; f[32] = req[24 + 6];           /* timeout                                           */
-   hw_mgmt_tx((UCHAR FAR *)f, 33);
+   mgmt_tx_r((UCHAR FAR *)f, 33);
 }
 
 static void ba_addba_request(UCHAR FAR *f, USHORT len)
@@ -621,7 +733,7 @@ static void tx_addba_req(void)
    g_atx = ATX_WAIT;
    g_atx_t = dd_ms();
    g_atx_req++;
-   hw_mgmt_tx((UCHAR FAR *)f, 33);
+   mgmt_tx_r((UCHAR FAR *)f, 33);
 }
 
 /* Service path, after every run. */
@@ -726,7 +838,10 @@ static int tx_assoc(net_t *n)
       for (i = 8; i < 12; i++)
          g_frame[k++] = g_rates24[i];
    }
-   if (!g_want_open)
+   if (!g_want_open && g_aielen) {                     /* the supplicant's RSN (+ RSNXE): AKM, PMF bits, PMKID */
+      fmemcpy((UCHAR FAR *)g_frame + k, (UCHAR FAR *)g_aie, g_aielen);
+      k = (USHORT)(k + g_aielen);
+   } else if (!g_want_open)
       for (i = 0; i < 22; i++)
          g_frame[k++] = g_rsn[i];
    if (g_jht) {                                        /* after the RSN element, as mac80211 orders them     */
@@ -784,7 +899,12 @@ static void sta_mgmt_rx(UCHAR FAR *f, USHORT len)
    if (!mac_eq(f + 10, (UCHAR FAR *)g_target))          /* sender must be the AP we talk to                  */
       return;
    g_rx_mgmt[(fc0 >> 4) & 15]++;
-   if (fc0 == 0xB0 && len >= 30) {                       /* authentication                                    */
+   if (fc0 == 0xB0 && len >= 30 && f[24] == 3 && f[25] == 0) {   /* SAE authentication: for the supplicant */
+      if (g_sae_wait) {
+         ev_put(2, f, len, (UCHAR FAR *)0, 0);
+         g_sae_rx++;
+      }
+   } else if (fc0 == 0xB0 && len >= 30) {                /* authentication                                    */
       if (f[26] == 2 && f[27] == 0) {                    /* transaction sequence 2                            */
          g_auth_status = get16(f + 28);
          g_auth_rx = 1;
@@ -810,6 +930,20 @@ static void sta_mgmt_rx(UCHAR FAR *f, USHORT len)
          atx_response(f, len);
       if (f[24] == 3 && f[25] == 2)
          atx_delba(f, len);
+      if (f[24] == 8 && f[25] == 0 && len >= 28 && g_mfp) {   /* SA Query request (PMF): answer at once     */
+         static UCHAR q[28];
+
+         rt_setmem((PVOID)q, 0, sizeof(q));
+         q[0] = 0xD0;
+         fmemcpy((UCHAR FAR *)q + 4, (UCHAR FAR *)g_target, 6);
+         fmemcpy((UCHAR FAR *)q + 10, (UCHAR FAR *)g_mymac, 6);
+         fmemcpy((UCHAR FAR *)q + 16, (UCHAR FAR *)g_target, 6);
+         seq_put((UCHAR FAR *)q);
+         q[24] = 8; q[25] = 1;                           /* SA Query response, same transaction id            */
+         q[26] = f[26]; q[27] = f[27];
+         mgmt_tx_r((UCHAR FAR *)q, 28);
+         g_saq++;
+      }
    }
 }
 
@@ -1115,9 +1249,11 @@ static void ap_rates(void)
    }
 }
 
+static int join_finish(net_t *n);
+
 int sta_join(UCHAR FAR *want_bssid, USHORT any)
 {
-   USHORT k, best = 0xFFFF, att, pos;
+   USHORT k, best = 0xFFFF;
    int    bestr = -1000, rv;
    net_t *n;
    UCHAR FAR *h;
@@ -1182,17 +1318,48 @@ int sta_join(UCHAR FAR *want_bssid, USHORT any)
    g_jhecolor = n->hecolor;
    g_jherts = n->herts;
 
+   g_mfp = 0;
+   if (!g_want_open && g_aielen) {                        /* PMF: both sides MFP capable                         */
+      UCHAR FAR *r = (n->ielen > 12) ? find_ie((UCHAR FAR *)n->ie + 12, (USHORT)(n->ielen - 12), 48) : 0;
+
+      g_mfp = (UCHAR)(r && rsn_mfpc((UCHAR FAR *)g_aie, (USHORT)(2 + g_aie[1])) && rsn_mfpc(r, (USHORT)(2 + r[1])));
+   }
    if (hw_join_prepare(n)) { g_jfail = 9; abort_join(); return -1; }
    g_prepared = 1;
 
-   for (att = 1; att <= 3; att++) {                       /* open-system authentication                        */
+   if (g_sae && !g_want_open) {                           /* WPA3: the supplicant authenticates (SAE)          */
+      UCHAR sl = n->len;
+
+      g_ev_h = g_ev_t = 0;
+      g_sae_wait = 1;
+      g_sae_t0 = dd_ms();
+      ev_put(1, (UCHAR FAR *)n->bssid, 6, (UCHAR FAR *)&sl, 1);
+      if (g_ev_h) {                                       /* append the SSID to the start event               */
+         UCHAR FAR *e = (UCHAR FAR *)g_ev[0];
+
+         fmemcpy(e + 4 + 7, (UCHAR FAR *)n->ssid, sl);
+         e[2] = (UCHAR)(7 + sl);
+      }
+      hw_note('S', 0);
+      return 0;                                           /* not joined yet: sta_sae_status() goes on          */
+   }
+   return join_finish(n);
+}
+
+/* Authentication done (open system above, or SAE by the supplicant): associate and start the link. */
+static int join_finish(net_t *n)
+{
+   USHORT att, pos;
+   UCHAR FAR *h;
+
+   if (!g_sae) for (att = 1; att <= 3; att++) {           /* open-system authentication                        */
       g_auth_rx = 0;
       if (tx_auth()) { g_jfail = 10; abort_join(); return -1; }
       if (!hw_wait(&g_auth_rx, 400))
          break;
    }
-   if (!g_auth_rx)               { g_jfail = 2; abort_join(); return -1; }   /* no reply                            */
-   if (g_auth_status != 0)       { g_jfail = 3; abort_join(); return -1; }   /* refused                             */
+   if (!g_sae && !g_auth_rx)     { g_jfail = 2; abort_join(); return -1; }   /* no reply                            */
+   if (!g_sae && g_auth_status != 0) { g_jfail = 3; abort_join(); return -1; }   /* refused                         */
 
    for (att = 1; att <= 3; att++) {                       /* association                                       */
       g_assoc_rx = 0;
@@ -1274,6 +1441,35 @@ int sta_join(UCHAR FAR *want_bssid, USHORT any)
    return 0;
 }
 
+/* Private OID 0xFFFFFF43: an SAE authentication frame from the supplicant, sent as it is (new sequence number). */
+int sta_mlme_tx(UCHAR FAR *f, USHORT len)
+{
+   static UCHAR m[EV_MAX];
+
+   if (!g_sae_wait || len < 30 || len > sizeof(m) || f[0] != 0xB0 || !mac_eq(f + 4, (UCHAR FAR *)g_target))
+      return -1;
+   fmemcpy((UCHAR FAR *)m, f, len);
+   fmemcpy((UCHAR FAR *)m + 10, (UCHAR FAR *)g_mymac, 6);
+   seq_put((UCHAR FAR *)m);
+   g_sae_tx++;
+   return hw_mgmt_tx((UCHAR FAR *)m, len);
+}
+
+/* Private OID 0xFFFFFF44: the supplicant's SAE result. 0 = authenticated: associate now. */
+int sta_sae_status(USHORT status)
+{
+   if (!g_sae_wait || !g_jnet)
+      return -1;
+   g_sae_wait = 0;
+   hw_note('s', status);
+   if (status != 0) {
+      g_jfail = 3;
+      abort_join();
+      return -1;
+   }
+   return join_finish(g_jnet);
+}
+
 void sta_leave(void)
 {
    if (!g_joined && !g_joining && !g_prepared)
@@ -1286,6 +1482,7 @@ void sta_leave(void)
    g_jht = 0;
    g_j40 = g_jsco = g_j80 = g_jhe = 0;
    g_jnss = 1;
+   g_mfp = g_sae_wait = 0;
    abort_join();
    g_link_lost = 0;
 }
@@ -1293,6 +1490,12 @@ void sta_leave(void)
 /* Request path: notice that the AP is gone (deauthentication, disassociation, missed beacons). */
 void sta_poll(void)
 {
+   if (g_sae_wait && (long)(dd_ms() - g_sae_t0) > 7000L) {   /* the supplicant never finished SAE              */
+      g_sae_wait = 0;
+      g_jfail = 12;
+      ev_put(3, (UCHAR FAR *)0, 0, (UCHAR FAR *)0, 0);
+      abort_join();
+   }
    if (g_link_lost && g_joined) {
       tstr("[link lost]"); tnl();
       sta_leave();
@@ -1314,6 +1517,13 @@ int sta_key_add(UCHAR FAR *key, USHORT klen, USHORT pairwise, UCHAR idx)
       g_authorized = 1;
    }
    return 0;
+}
+
+int sta_igtk_add(UCHAR FAR *key, UCHAR idx)           /* private OID 0xFFFFFF45: BIP-CMAC-128 IGTK (PMF)     */
+{
+   if (!g_joined || !g_mfp)
+      return -1;
+   return hw_igtk_set(key, idx);
 }
 
 int sta_key_remove(USHORT pairwise, UCHAR idx)

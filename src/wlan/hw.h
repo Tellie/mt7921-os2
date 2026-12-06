@@ -60,6 +60,8 @@ void   hw_txagg_offer(UCHAR tid, USHORT win);   /* the AP accepted the ADDBA req
 void   hw_txagg_stop(UCHAR tid);                /* the session ended (DELBA, link lost): back to the ordinary queue */
 int    hw_key_set(UCHAR FAR *key, USHORT klen, USHORT pairwise, UCHAR idx);   /* CCMP key; 0 = installed */
 int    hw_key_clear(USHORT pairwise, UCHAR idx);
+int    hw_igtk_set(UCHAR FAR *igtk, UCHAR idx);  /* PMF: BIP-CMAC-128 IGTK (after the group key)          */
+int    hw_mgmt_tx_prot(UCHAR FAR *f, USHORT len); /* PMF: a robust management frame, encrypted (Protected set) */
 
 /* An 802.11 data frame: hdr = 802.11 header (24 bytes, To-DS), body = LLC/SNAP + payload.
  * flags: HWTX_PROTECT = encrypt with the pairwise key. Returns 0 queued, -2 busy. */

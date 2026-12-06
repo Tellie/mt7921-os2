@@ -207,6 +207,25 @@ static void oid_request(int is_set, ULONG oid, UCHAR FAR *dat, USHORT dlen)
          if (!is_set) goto unsupp;
          if (sta_eapol_tx(dat, dlen)) g_st = NDIS_STATUS_FAILURE;
          return;
+      /* WPA3 (SAE external auth) and PMF: used by the patched driver_genmac of wpa_supplicant */
+      case 0x40: if (is_set) goto unsupp; val = 0x00000003UL; goto put4;     /* caps: 1 SAE, 2 BIP (PMF) */
+      case 0x41:                                                               /* RSN (+RSNXE) for assoc  */
+         if (!is_set) goto unsupp;
+         if (sta_set_assoc_ie(dat, dlen)) g_st = NDIS_STATUS_FAILURE;
+         return;
+      case 0x42: if (is_set) goto unsupp; g_olen = sta_ev_get(dat, dlen); return;   /* next event         */
+      case 0x43:                                                               /* SAE frame to send       */
+         if (!is_set) goto unsupp;
+         if (sta_mlme_tx(dat, dlen)) g_st = NDIS_STATUS_FAILURE;
+         return;
+      case 0x44:                                                               /* SAE result              */
+         if (!is_set || dlen < 2) goto unsupp;
+         if (sta_sae_status((USHORT)(dat[0] | (dat[1] << 8)))) g_st = NDIS_STATUS_FAILURE;
+         return;
+      case 0x45:                                                               /* IGTK: index(4), key(16) */
+         if (!is_set || dlen < 20) goto unsupp;
+         if (sta_igtk_add(dat + 4, dat[0])) g_st = NDIS_STATUS_FAILURE;
+         return;
       default:   goto unsupp;
       }
    }
@@ -388,7 +407,7 @@ static void oid_request(int is_set, ULONG oid, UCHAR FAR *dat, USHORT dlen)
       }
       /* an unencrypted network (Open or AutoSwitch with encryption disabled), else WPA2-PSK with CCMP */
       open = (USHORT)((g_authmode == 0UL || g_authmode == 2UL) && g_encstat == 1UL);
-      if (!open && (g_authmode != 7UL || g_encstat != 6UL)) {
+      if (!open && ((g_authmode != 7UL && !(g_sae && g_authmode == 6UL)) || g_encstat != 6UL)) {
          g_jfail = 6;                                  /* wrong security mode set by the caller                 */
          g_st = NDIS_STATUS_FAILURE;
          return;
