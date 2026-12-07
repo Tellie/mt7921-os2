@@ -470,6 +470,17 @@ int hw_up(void)
    return 0;
 }
 
+/* The next hw_up resets the WiFi subsystem and loads the firmware again (a warm firmware that misbehaves). */
+void hw_force_cold(void)
+{
+   g_force_cold = 1;
+}
+
+int hw_warm(void)                                   /* this firmware was reused after a warm reboot         */
+{
+   return g_reattached;
+}
+
 int hw_dead(void)
 {
    if (g_mcu_fail < MCU_DEAD)

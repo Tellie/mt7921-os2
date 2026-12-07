@@ -12,6 +12,25 @@
  */
 #include "drv.h"
 
+USHORT g_scans, g_scan_short, g_scan_reset, g_scan_ch;   /* scans; short ones (one channel); firmware resets   */
+
+/* Channels heard since t0: a full scan of a normal neighbourhood hears several. */
+static USHORT scan_channels(ULONG t0)
+{
+   UCHAR seen[16];
+   USHORT i, j, n = 0;
+
+   for (i = 0; i < g_nnet && i < NET_MAX; i++) {
+      if ((long)(g_net[i].seen - t0) < 0L)
+         continue;
+      for (j = 0; j < n && seen[j] != g_net[i].ch; j++)
+         ;
+      if (j == n && n < sizeof(seen))
+         seen[n++] = g_net[i].ch;
+   }
+   return n;
+}
+
 #define GENMAC_CATEGORY     0x99
 #define GENMAC_OID_GET      0x40
 #define GENMAC_OID_SET      0x41
@@ -359,10 +378,33 @@ static void oid_request(int is_set, ULONG oid, UCHAR FAR *dat, USHORT dlen)
       if (!g_hw_ready) { g_st = NDIS_STATUS_ADAPTER_NOT_READY; return; }
       /* joined: stay on the AP's channel; a scan less than 4 s old is still good */
       if (!g_joined && !(g_nnet && g_scan_end && (long)(dd_ms() - g_scan_end) < 4000L)) {
+         ULONG t0 = dd_ms();
+
          g_scanning = 1;
          sta_age();
+         g_scans++;
          if (hw_scan() != 0)
             tstr("[scan failed]");
+         g_scan_ch = scan_channels(t0);
+         if (g_scan_ch <= 1) {
+            /* After a warm reboot the reused firmware sometimes ends a scan after the first channel. Scan
+             * again; still short on a reused firmware: reset and reload it once, then scan. */
+            g_scan_short++;
+            hw_scan();
+            g_scan_ch = scan_channels(t0);
+            if (g_scan_ch <= 1 && hw_warm() && !g_scan_reset) {
+               g_scan_reset = 1;
+               tstr("[mt: scan incomplete, firmware reset]"); tnl();
+               hw_down();
+               hw_force_cold();
+               g_hw_failed = 0;
+               hw_up();
+               if (g_hw_ready) {
+                  hw_scan();
+                  g_scan_ch = scan_channels(t0);
+               }
+            }
+         }
          g_scan_end = dd_ms();
          g_scanning = 0;
          g_st = NDIS_STATUS_SUCCESS;

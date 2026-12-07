@@ -11,6 +11,8 @@
  */
 #include "drv.h"
 
+extern USHORT g_scans, g_scan_short, g_scan_reset, g_scan_ch;
+
 ULONG g_last_err;
 char *g_last_err_txt = "";
 
@@ -346,6 +348,9 @@ static void build_status(void)
    ps("WPA3 (SAE by the supplicant, PMF) assoc-ie="); ph(g_aielen, 2); ps(g_sae ? " SAE" : " PSK/builtin");
    ps(g_sae_wait ? " WAITING" : ""); ps(g_mfp ? " PMF" : " noPMF"); ps(" sae-rx="); ph(g_sae_rx, 4);
    ps(" sae-tx="); ph(g_sae_tx, 4); ps(" ev-lost="); ph(g_ev_lost, 4); ps(" sa-query="); ph(g_saq, 4); nl();
+   ps("SCAN (channels heard; short = only one channel, retried; reset = warm firmware reloaded) scans=");
+   ph(g_scans, 4); ps(" last-channels="); ph(g_scan_ch, 2); ps(" short="); ph(g_scan_short, 4);
+   ps(" reset="); ph(g_scan_reset, 1); nl();
    ps("WIDTH maxwidth="); ph(g_maxw, 1); ps(" maxnss="); ph(g_maxnss, 1);
    if (g_jnet) {
       ps(" ap: vhtcaps="); ph(g_jnet->vht, 1); ps(" vht80="); ph(g_jnet->vhtw, 1); ps(" centre="); ph(g_jnet->vcf0, 2);

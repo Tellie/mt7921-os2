@@ -18,7 +18,7 @@ The driver has two parts:
 
 Paul asked to keep the brands apart, so this is a separate driver that uses his code as its base.
 
-## Status (v0.55)
+## Status (v0.56)
 
 Works on the HP Victus, daily use:
 

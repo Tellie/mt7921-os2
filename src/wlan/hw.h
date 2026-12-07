@@ -26,6 +26,8 @@ UCHAR  hw_vendor_oui(USHORT i);                 /* OID_GEN_VENDOR_ID bytes 0..2 
 /* ---- state ---------------------------------------------------------------------------------------- */
 extern USHORT g_hw_ready;                       /* firmware running, station usable                          */
 extern UCHAR  g_rxba, g_txba;                            /* MT7921: receive block-ack sessions on                      */
+void   hw_force_cold(void);                       /* the next hw_up resets and reloads the firmware             */
+int    hw_warm(void);                             /* the firmware was reused after a warm reboot                */
 int    hw_dead(void);                             /* the firmware has stopped answering (hw_up resets it)       */
 extern USHORT g_hw_failed;                      /* bring-up failed; "up" on the device retries               */
 extern USHORT g_hw_state;                       /* bring-up step reached (status text)                       */
