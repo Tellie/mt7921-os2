@@ -1953,6 +1953,12 @@ int wpa_supplicant_set_suites(struct wpa_supplicant *wpa_s,
 				else
 					ie.mgmt_group_cipher =
 						WPA_CIPHER_AES_128_CMAC;
+#if defined(__OS2__)
+				/* ap_scan=2 (XWLAN) has no scan result for the
+				 * AP: take PMF from the configuration, the
+				 * driver's join checks the AP (mt7921-os2) */
+				ie.capabilities |= WPA_CAPABILITY_MFPC;
+#endif
 			}
 #ifdef CONFIG_OWE
 			if ((ssid->key_mgmt & WPA_KEY_MGMT_OWE) &&

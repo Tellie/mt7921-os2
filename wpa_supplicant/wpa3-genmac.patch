@@ -306,8 +306,21 @@ diff -ru a/wpa_supplicant/notify.c b/wpa_supplicant/notify.c
  		wpas_notify_persistent_group_removed(wpa_s, ssid);
 diff -ru a/wpa_supplicant/wpa_supplicant.c b/wpa_supplicant/wpa_supplicant.c
 --- a/wpa_supplicant/wpa_supplicant.c	2026-12-06 18:23:39.000601573 +0100
-+++ b/wpa_supplicant/wpa_supplicant.c	2026-12-06 22:38:09.829331466 +0100
-@@ -2880,6 +2880,52 @@
++++ b/wpa_supplicant/wpa_supplicant.c	2026-12-07 20:28:37.647100927 +0100
+@@ -1953,6 +1953,12 @@
+ 				else
+ 					ie.mgmt_group_cipher =
+ 						WPA_CIPHER_AES_128_CMAC;
++#if defined(__OS2__)
++				/* ap_scan=2 (XWLAN) has no scan result for the
++				 * AP: take PMF from the configuration, the
++				 * driver's join checks the AP (mt7921-os2) */
++				ie.capabilities |= WPA_CAPABILITY_MFPC;
++#endif
+ 			}
+ #ifdef CONFIG_OWE
+ 			if ((ssid->key_mgmt & WPA_KEY_MGMT_OWE) &&
+@@ -2880,6 +2886,52 @@
  	wpabuf_free(wpa_s->pending_eapol_rx);
  	wpa_s->pending_eapol_rx = NULL;
  
