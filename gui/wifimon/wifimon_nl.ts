@@ -50,11 +50,38 @@
   <message><source>(hidden)</source><translation>(verborgen)</translation></message>
   <message><source>Save driver status</source><translation>Driverstatus opslaan</translation></message>
   <message><source>Text files (*.txt)</source><translation>Tekstbestanden (*.txt)</translation></message>
+  <message><source>&amp;File</source><translation>&amp;Bestand</translation></message>
+  <message><source>Save driver status...</source><translation>Driverstatus opslaan...</translation></message>
+  <message><source>E&amp;xit</source><translation>&amp;Afsluiten</translation></message>
+  <message><source>&amp;View</source><translation>Beel&amp;d</translation></message>
+  <message><source>&amp;Desktop monitor</source><translation>&amp;Bureaubladmonitor</translation></message>
+  <message><source>Desktop monitor always on &amp;top</source><translation>Bureaubladmonitor altijd &amp;bovenop</translation></message>
+  <message><source>WiFi Monitor started</source><translation>WiFi-monitor gestart</translation></message>
+  <message><source>wpa_supplicant found, listening to its events</source><translation>wpa_supplicant gevonden, luister naar zijn meldingen</translation></message>
+  <message><source>wpa_supplicant found, but it refused ATTACH (no events)</source><translation>wpa_supplicant gevonden, maar ATTACH geweigerd (geen meldingen)</translation></message>
+  <message><source>wpa_supplicant stopped or not reachable</source><translation>wpa_supplicant gestopt of niet bereikbaar</translation></message>
+  <message><source>listening to wpa_supplicant events</source><translation>luister naar meldingen van wpa_supplicant</translation></message>
+  <message><source>State: %1</source><translation>Status: %1</translation></message>
+  <message><source>IP address %1</source><translation>IP-adres %1</translation></message>
+  <message><source>Access point changed to %1 (channel %2)</source><translation>Overgestapt naar access point %1 (kanaal %2)</translation></message>
 </context>
 <context><name>TrafficGraph</name>
   <message><source>-%1 s</source><translation>-%1 s</translation></message>
   <message><source>now</source><translation>nu</translation></message>
   <message><source>Download %1</source><translation>Download %1</translation></message>
   <message><source>Upload %1</source><translation>Upload %1</translation></message>
+</context>
+<context><name>DeskMonitor</name>
+  <message><source>WiFi</source><translation>Wifi</translation></message>
+  <message><source>WiFi off</source><translation>Wifi uit</translation></message>
+  <message><source>Not connected</source><translation>Niet verbonden</translation></message>
+  <message><source>%1 dBm</source><translation>%1 dBm</translation></message>
+  <message><source>ch %1</source><translation>kan %1</translation></message>
+  <message><source>searching...</source><translation>zoeken...</translation></message>
+  <message><source>wpa_supplicant not running</source><translation>wpa_supplicant draait niet</translation></message>
+  <message><source>Open WiFi Monitor</source><translation>WiFi-monitor openen</translation></message>
+  <message><source>Always on top</source><translation>Altijd bovenop</translation></message>
+  <message><source>Hide desktop monitor</source><translation>Bureaubladmonitor verbergen</translation></message>
+  <message><source>Exit</source><translation>Afsluiten</translation></message>
 </context>
 </TS>

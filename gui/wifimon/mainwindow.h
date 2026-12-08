@@ -3,6 +3,7 @@
 #include <QMainWindow>
 #include <QMap>
 #include "drvstatus.h"
+#include "deskmon.h"
 
 class QLabel;
 class QProgressBar;
@@ -11,12 +12,19 @@ class QPlainTextEdit;
 class QTimer;
 class WpaCtrl;
 class TrafficGraph;
+class QProcess;
+class QAction;
 
 class MainWindow : public QMainWindow
 {
     Q_OBJECT
 public:
     explicit MainWindow(QWidget *parent = nullptr);
+    DeskMonitor *deskMonitor() const { return m_desk; }
+    void showDeskMonitor(bool on);
+
+protected:
+    void closeEvent(QCloseEvent *e) override;
 
 private slots:
     void refresh();                  // every second: driver status + wpa_supplicant STATUS
@@ -24,6 +32,8 @@ private slots:
     void scanNow();
     void onEvent(const QString &text);
     void saveDriverStatus();
+    void readIfconfig();
+    void openFromDesk();
 
 private:
     QWidget *buildConnectionTab();
@@ -41,6 +51,17 @@ private:
     quint32         m_lastRx = 0, m_lastTx = 0;
     qint64          m_lastMs = 0;
     int             m_tick = 0;
+
+    // own events (state changes seen by the GUI) and the IP from "ifconfig lanN"
+    void logEvent(const QString &text);
+    QString         m_lastState, m_lastBssid, m_lastIp;
+    bool            m_lastAttached = false;
+    QProcess       *m_ifconfig = nullptr;
+    QString         m_ifIp;
+    DeskMonitor    *m_desk;
+    QAction        *m_deskAct;
+    bool            m_quitting = false;
+    int             m_iconKey = -2;
 
     // connection tab
     QLabel *m_state, *m_ssid, *m_ap, *m_standard, *m_security, *m_ip, *m_signalText, *m_speed, *m_driver;

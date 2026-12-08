@@ -63,6 +63,10 @@ DrvStatus DrvStatus::parse(const QString &text)
         } else if (l.startsWith(QLatin1String("WPA3 "))) {
             s.sae = l.contains(QLatin1String(" SAE"));
             s.pmf = l.contains(QLatin1String(" PMF"));
+        } else if (l.contains(QLatin1String("LANNUM="))) {
+            QRegularExpressionMatch m = QRegularExpression(QStringLiteral("LANNUM=([0-9]+)")).match(l);
+            if (m.hasMatch())
+                s.lanNum = m.captured(1).toInt();
         } else if (l.startsWith(QLatin1String("BYTES "))) {
             s.rxBytes = hexval(l, QStringLiteral(" rx="));
             s.txBytes = hexval(l, QStringLiteral(" tx="));

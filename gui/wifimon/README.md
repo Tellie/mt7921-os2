@@ -25,3 +25,17 @@ Phase 2 (later): profiles, connect/disconnect, DHCP, start at boot - then it rep
     lrelease ..\wifimon_nl.ts -qm wifimon_nl.qm
 
 Put `wifimon_nl.qm` next to `wifimon.exe` for the Dutch user interface.
+
+## Version 0.2
+
+- Icons on the tabs and a WiFi icon in the title bar (it shows the signal strength).
+- **Desktop monitor**: a small window on the desktop with network, signal, channel and the
+  download/upload speed. Switch it on via *View > Desktop monitor*. Drag it with the left mouse
+  button, double-click opens the main window, right-click gives a menu (always on top, hide, exit).
+  With the desktop monitor on, closing the main window only hides it.
+- `wifimon -mini` starts with only the desktop monitor (handy in the Startup folder).
+- `wifimon -lang nl` forces Dutch; normally the language comes from `LANG` (nl_NL).
+- Events tab: also shows what the GUI itself sees (state, IP address, change of access point,
+  wpa_supplicant found or gone).
+- IP address via `ifconfig lanN` when Qt cannot see the OS/2 interface.
+- Traffic graph: scale labels no longer cut off at the left.

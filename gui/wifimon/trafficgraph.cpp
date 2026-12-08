@@ -42,7 +42,9 @@ void TrafficGraph::paintEvent(QPaintEvent *)
 {
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing);
-    const QRect r = rect().adjusted(56, 10, -10, -24);
+    // left margin wide enough for the widest scale label, plus some air
+    const int labelW = fontMetrics().horizontalAdvance(QStringLiteral("10.0 MB/s"));
+    const QRect r = rect().adjusted(labelW + 22, 12, -14, -26);
     p.fillRect(rect(), palette().base());
 
     double top = 0;
@@ -56,7 +58,7 @@ void TrafficGraph::paintEvent(QPaintEvent *)
         int y = r.bottom() - r.height() * i / 4;
         p.drawLine(r.left(), y, r.right(), y);
         p.setPen(palette().text().color());
-        p.drawText(QRect(0, y - 8, r.left() - 6, 16), Qt::AlignRight | Qt::AlignVCenter, kbs(top * i / 4));
+        p.drawText(QRect(8, y - 9, r.left() - 16, 18), Qt::AlignRight | Qt::AlignVCenter, kbs(top * i / 4));
         p.setPen(QPen(palette().mid().color(), 1, Qt::DotLine));
     }
     p.setPen(palette().text().color());
@@ -90,7 +92,8 @@ void TrafficGraph::paintEvent(QPaintEvent *)
     // legend with the current values
     double d = m_down.isEmpty() ? 0 : m_down.last(), u = m_up.isEmpty() ? 0 : m_up.last();
     p.setPen(QColor(0x1f, 0x77, 0xb4));
-    p.drawText(r.adjusted(8, 4, 0, 0), Qt::AlignLeft | Qt::AlignTop, tr("Download %1").arg(kbs(d)));
+    const int lh = fontMetrics().height() + 2;
+    p.drawText(r.adjusted(16, 6, 0, 0), Qt::AlignLeft | Qt::AlignTop, tr("Download %1").arg(kbs(d)));
     p.setPen(QColor(0xe6, 0x7e, 0x22));
-    p.drawText(r.adjusted(8, 22, 0, 0), Qt::AlignLeft | Qt::AlignTop, tr("Upload %1").arg(kbs(u)));
+    p.drawText(r.adjusted(16, 6 + lh, 0, 0), Qt::AlignLeft | Qt::AlignTop, tr("Upload %1").arg(kbs(u)));
 }

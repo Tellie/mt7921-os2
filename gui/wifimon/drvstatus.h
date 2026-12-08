@@ -25,6 +25,7 @@ struct DrvStatus {
     bool    haveBytes = false;      // driver 0.57+
     int     peakKBs = 0;            // best second of the RX ring (KB/s)
     int     scans = 0, scanShort = 0, scanReset = 0;
+    int     lanNum = -1;            // LANNUM= (lan1 = 1), for ifconfig
     QList<DrvNet> nets;
 
     static DrvStatus read();        // reads \DEV\WRND32$ and parses it

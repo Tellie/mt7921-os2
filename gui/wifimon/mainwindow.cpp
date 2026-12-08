@@ -2,6 +2,7 @@
 #include "mainwindow.h"
 #include "wpactrl.h"
 #include "trafficgraph.h"
+#include "icons.h"
 #include <QtWidgets>
 #include <QNetworkInterface>
 #include <QDateTime>
@@ -13,19 +14,49 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), m_wpa(new WpaCtrl
 {
     g_clock.start();
     setWindowTitle(tr("WiFi Monitor - mt7921-os2"));
+    setWindowIcon(Icons::wifi());
 
     auto *tabs = new QTabWidget(this);
-    tabs->addTab(buildConnectionTab(), tr("Connection"));
-    tabs->addTab(buildNetworksTab(), tr("Networks"));
+    tabs->setIconSize(QSize(20, 20));
+    tabs->addTab(buildConnectionTab(), Icons::wifi(), tr("Connection"));
+    tabs->addTab(buildNetworksTab(), Icons::list(), tr("Networks"));
     m_graph = new TrafficGraph;
-    tabs->addTab(m_graph, tr("Traffic"));
+    tabs->addTab(m_graph, Icons::graph(), tr("Traffic"));
     m_events = new QPlainTextEdit;
     m_events->setReadOnly(true);
     m_events->setMaximumBlockCount(1000);
-    tabs->addTab(m_events, tr("Events"));
-    tabs->addTab(buildDriverTab(), tr("Driver"));
+    tabs->addTab(m_events, Icons::bell(), tr("Events"));
+    tabs->addTab(buildDriverTab(), Icons::chip(), tr("Driver"));
     setCentralWidget(tabs);
-    resize(640, 460);
+    resize(680, 480);
+
+    // desktop monitor (small window on the desktop) and the menu
+    m_desk = new DeskMonitor;
+    connect(m_desk, &DeskMonitor::openMainWindow, this, &MainWindow::openFromDesk);
+    connect(m_desk, &DeskMonitor::quitRequested, this, [this] { m_quitting = true; qApp->quit(); });
+    connect(m_desk, &DeskMonitor::hidden, this, [this] {
+        m_deskAct->setChecked(false);
+        QSettings().setValue(QStringLiteral("deskmon/visible"), false);
+        if (!isVisible())
+            qApp->quit();
+    });
+    QMenu *file = menuBar()->addMenu(tr("&File"));
+    file->addAction(tr("Save driver status..."), this, &MainWindow::saveDriverStatus);
+    file->addSeparator();
+    file->addAction(tr("E&xit"), this, [this] { m_quitting = true; qApp->quit(); });
+    QMenu *view = menuBar()->addMenu(tr("&View"));
+    m_deskAct = view->addAction(Icons::monitor(), tr("&Desktop monitor"));
+    m_deskAct->setCheckable(true);
+    connect(m_deskAct, &QAction::toggled, this, &MainWindow::showDeskMonitor);
+    QAction *top = view->addAction(tr("Desktop monitor always on &top"));
+    top->setCheckable(true);
+    top->setChecked(m_desk->onTop());
+    connect(top, &QAction::toggled, m_desk, &DeskMonitor::setOnTop);
+
+    m_ifconfig = new QProcess(this);
+    connect(m_ifconfig, &QProcess::finished, this, &MainWindow::readIfconfig);
+
+    logEvent(tr("WiFi Monitor started"));
 
     connect(m_wpa, &WpaCtrl::event, this, &MainWindow::onEvent);
     m_timer = new QTimer(this);
@@ -33,6 +64,46 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), m_wpa(new WpaCtrl
     m_timer->start(1000);
     refresh();
     refreshNetworks();
+}
+
+void MainWindow::showDeskMonitor(bool on)
+{
+    if (m_deskAct->isChecked() != on)
+        m_deskAct->setChecked(on);                 // calls us again through toggled()
+    m_desk->setVisible(on);
+    QSettings().setValue(QStringLiteral("deskmon/visible"), on);
+}
+
+void MainWindow::openFromDesk()
+{
+    showNormal();
+    raise();
+    activateWindow();
+}
+
+void MainWindow::closeEvent(QCloseEvent *e)
+{
+    // with the desktop monitor on, closing the window only hides it; the monitor keeps running
+    if (!m_quitting && m_desk->isVisible()) {
+        hide();
+        e->ignore();
+        return;
+    }
+    m_desk->close();
+    e->accept();
+    qApp->quit();
+}
+
+void MainWindow::logEvent(const QString &text)
+{
+    onEvent(QStringLiteral("* ") + text);
+}
+
+void MainWindow::readIfconfig()
+{
+    const QString out = QString::fromLocal8Bit(m_ifconfig->readAllStandardOutput());
+    QRegularExpressionMatch m = QRegularExpression(QStringLiteral("inet\\s+(?:addr:)?(\\d+\\.\\d+\\.\\d+\\.\\d+)")).match(out);
+    m_ifIp = m.hasMatch() && m.captured(1) != QLatin1String("0.0.0.0") ? m.captured(1) : QString();
 }
 
 QWidget *MainWindow::buildConnectionTab()
@@ -147,8 +218,17 @@ void MainWindow::refresh()
     if (m_wpaWasOk || m_tick % 5 == 0)
         st = m_wpa->request(QStringLiteral("STATUS"), 500);
     const bool wpaOk = m_wpaWasOk || m_tick % 5 == 0 ? m_wpa->ok() : false;
-    if (wpaOk && !m_wpaWasOk)
+    if (wpaOk && !m_wpaWasOk) {
         m_wpa->reattach();                                    // (re)started wpa_supplicant: events again
+        logEvent(m_wpa->attached() ? tr("wpa_supplicant found, listening to its events")
+                                   : tr("wpa_supplicant found, but it refused ATTACH (no events)"));
+    } else if (!wpaOk && m_wpaWasOk) {
+        logEvent(tr("wpa_supplicant stopped or not reachable"));
+    } else if (wpaOk && !m_wpa->attached() && m_tick % 10 == 0) {
+        m_wpa->attach();                                      // try again every 10 s
+        if (m_wpa->attached())
+            logEvent(tr("listening to wpa_supplicant events"));
+    }
     m_wpaWasOk = wpaOk;
     const QMap<QString, QString> kv = keyValues(st);
 
@@ -165,6 +245,10 @@ void MainWindow::refresh()
     else if (!state.isEmpty())
         state = tr("Connecting (%1)").arg(state.toLower());
     m_state->setText(state);
+    if (state != m_lastState) {
+        logEvent(tr("State: %1").arg(state));
+        m_lastState = state;
+    }
 
     const bool connected = m_drv.joined;
     m_ssid->setText(connected ? kv.value(QStringLiteral("ssid"), QStringLiteral("-")) : QStringLiteral("-"));
@@ -209,7 +293,20 @@ void MainWindow::refresh()
                     if (ip.isEmpty() && a.ip().protocol() == QAbstractSocket::IPv4Protocol &&
                         !a.ip().isNull() && !a.ip().toString().startsWith(QLatin1String("0.")))
                         ip = a.ip().toString();
-    m_ip->setText(ip.isEmpty() || ip == QLatin1String("0.0.0.0") ? QStringLiteral("-") : ip);
+    // Qt does not always see the OS/2 interfaces: ask "ifconfig lanN" every 5 s (N from LANNUM=)
+    if (m_tick % 5 == 0 && m_ifconfig->state() == QProcess::NotRunning)
+        m_ifconfig->start(QStringLiteral("ifconfig"),
+                          {QStringLiteral("lan%1").arg(m_drv.lanNum >= 0 ? m_drv.lanNum : 1)});
+    if ((ip.isEmpty() || ip == QLatin1String("0.0.0.0")) && !m_ifIp.isEmpty())
+        ip = m_ifIp;
+    if (ip == QLatin1String("0.0.0.0"))
+        ip.clear();
+    m_ip->setText(ip.isEmpty() ? QStringLiteral("-") : ip);
+    if (ip != m_lastIp) {
+        if (!ip.isEmpty())
+            logEvent(tr("IP address %1").arg(ip));
+        m_lastIp = ip;
+    }
 
     // signal: the joined AP in the driver's scan table (channel + SSID), strongest entry
     int dbm = 0;
@@ -239,6 +336,32 @@ void MainWindow::refresh()
         m_speed->setText(tr("needs driver 0.57 or later"));
     }
     m_driver->setText(m_drv.ok ? m_drv.driver : tr("\\DEV\\WRND32$ not found (driver not loaded?)"));
+
+    // roaming between the router and the mesh point
+    const QString bssid = connected ? kv.value(QStringLiteral("bssid"), m_drv.bssid) : QString();
+    if (!bssid.isEmpty() && !m_lastBssid.isEmpty() && bssid != m_lastBssid)
+        logEvent(tr("Access point changed to %1 (channel %2)").arg(bssid).arg(ch));
+    if (!bssid.isEmpty())
+        m_lastBssid = bssid;
+
+    // desktop monitor
+    LinkSnapshot s;
+    s.wpaOk = wpaOk;
+    s.connected = connected;
+    s.ssid = kv.value(QStringLiteral("ssid"));
+    s.standard = !connected ? QString() : m_drv.he ? QStringLiteral("WiFi 6")
+               : m_drv.vht80 ? QStringLiteral("WiFi 5") : QStringLiteral("WiFi 4");
+    s.channel = ch;
+    s.dbm = dbm;
+    s.ip = ip;
+    s.down = down;
+    s.up = up;
+    m_desk->setSnapshot(s);
+    const int iconKey = connected ? Icons::signalBars(dbm) : -1;
+    if (iconKey != m_iconKey) {                               // new icon only when the bars change
+        setWindowIcon(Icons::wifi(qMax(iconKey, 0), connected ? Icons::signalColor(dbm) : QColor(0x90, 0x90, 0x90)));
+        m_iconKey = iconKey;
+    }
 
     if (m_raw->isVisible())
         m_raw->setPlainText(m_drv.text);
