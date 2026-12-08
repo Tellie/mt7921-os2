@@ -3,6 +3,7 @@
 // command with "COOKIE=<hex> ". Part of the mt7921-os2 WiFi GUI. GPL-2.0.
 #include "wpactrl.h"
 #include <QUdpSocket>
+#include <QNetworkDatagram>
 #include <QHostAddress>
 #include <QElapsedTimer>
 
