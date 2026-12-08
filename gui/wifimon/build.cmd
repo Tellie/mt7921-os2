@@ -48,7 +48,7 @@ rm -rf build dist
 
 rem --- configureren ----------------------------------------------------
 :doconf
-if not exist build\nul md build
+md build >nul 2>&1
 cd build
 echo  [3/5] cmake configureren...
 cmake .. -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=%QTROOT% -DQt6_DIR=%QTCMAKE% >cmake.log 2>&1
@@ -80,7 +80,8 @@ echo  Waarschuwing: lrelease niet gevonden, programma blijft Engels.
 
 :dist
 cd ..
-if not exist dist\nul md dist
+if exist dist del dist >nul 2>&1
+md dist >nul 2>&1
 copy build\wifimon.exe dist >nul
 if exist build\wifimon_nl.qm copy build\wifimon_nl.qm dist >nul
 copy README.md dist >nul
