@@ -19,7 +19,7 @@ Het stuurprogramma bestaat uit twee delen:
 
 Paul wilde de merken gescheiden houden. Daarom is dit een apart stuurprogramma dat zijn code als basis gebruikt.
 
-## Stand van zaken (v0.56)
+## Stand van zaken (v0.57)
 
 Werkt op de HP Victus, dagelijks in gebruik:
 

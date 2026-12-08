@@ -1,0 +1,27 @@
+# WiFi Monitor (phase 1 of a new XWLAN)
+
+A Qt 6 program for the mt7921-os2 driver. Phase 1 only *shows* what happens and runs next to
+XWLAN without changing anything:
+
+* **Connection**: network, access point, band and channel, WiFi standard (WiFi 6 / 80 MHz /
+  streams), security (WPA3-SAE, PMF), IP address, signal, throughput.
+* **Networks**: the scan results of wpa_supplicant (or of the driver), with security.
+* **Traffic**: download / upload speed over the last 3 minutes (needs driver 0.57: `BYTES` line).
+* **Events**: wpa_supplicant's events (connected, disconnected, key renewal, ...).
+* **Driver**: the full driver status, with "Save as...".
+
+It talks to wpa_supplicant over its UDP control interface (127.0.0.1:9877, as XWLAN does) and
+reads `\DEV\WRND32$`.
+
+Phase 2 (later): profiles, connect/disconnect, DHCP, start at boot - then it replaces XWLAN.
+
+## Build (ArcaOS, Qt 6)
+
+    cd gui\wifimon
+    mkdir build
+    cd build
+    cmake .. -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Release
+    make
+    lrelease ..\wifimon_nl.ts -qm wifimon_nl.qm
+
+Put `wifimon_nl.qm` next to `wifimon.exe` for the Dutch user interface.

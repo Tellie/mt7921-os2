@@ -31,6 +31,7 @@ net_t *g_jnet;
 USHORT g_rx_mgmt[16];
 USHORT g_rx_8023, g_tx_8023;
 USHORT g_rx_eapol, g_rx_ndis, g_rx_nobuf, g_rx_data, g_rx_drop[8], g_tx_data, g_tx_busy;
+ULONG  g_rx_bytes, g_tx_bytes;                         /* data bytes to / from TCP/IP (BYTES status line)   */
 UCHAR  g_d0_fc[4][2], g_d0_a[4][18];               /* last data frames dropped as "not from our AP"      */
 USHORT g_d0_n;
 
@@ -1059,6 +1060,7 @@ static void rx_eth(UCHAR FAR *eth, USHORT len)
    }
    fmemcpy(d, eth, len);
    g_rx_ndis++;
+   g_rx_bytes += len;
    ndis_rx_put(h, len);
 }
 
@@ -1192,9 +1194,10 @@ static int tx_eth(UCHAR FAR *eth, USHORT len, USHORT flags)
    }
    rt_lock_release(&g_txlk);
    rt_irq_restore(fl);
-   if (rc == 0)
+   if (rc == 0) {
       g_tx_data++;
-   else
+      g_tx_bytes += len;
+   } else
       g_tx_busy++;
    return rc;
 }
