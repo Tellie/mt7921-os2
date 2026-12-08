@@ -4,7 +4,7 @@ rem  build.cmd - bouwt WiFi Monitor (wifimon.exe) met Qt 6.8.5 (H:\usr\qt6-6.8.x
 rem  Voor OS/2 CMD.EXE. Start vanuit de map gui\wifimon:
 rem      build          gewone build
 rem      build clean    alles opnieuw
-rem  Resultaat komt in de map  dist
+rem  Resultaat komt in de map  dist  (logs: cmake.log, make.log)
 rem ==================================================================
 setlocal
 
@@ -44,46 +44,42 @@ echo  [2/5] Bestaande build hergebruiken ("build clean" = schoon)
 goto doconf
 :doclean
 echo  [2/5] Oude build en dist verwijderen...
-rm -rf build dist
+rm -rf build dist cmake.log make.log
 
 rem --- configureren ----------------------------------------------------
 :doconf
-md build >nul 2>&1
-cd build
 echo  [3/5] cmake configureren...
-cmake .. -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=%QTROOT% -DQt6_DIR=%QTCMAKE% >cmake.log 2>&1
+cmake -S . -B build -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=%QTROOT% -DQt6_DIR=%QTCMAKE% >cmake.log 2>&1
 if errorlevel 1 goto cmakefout
-grep -qi "qt6-683" CMakeCache.txt
+grep -qi "qt6-683" build/CMakeCache.txt
 if errorlevel 1 goto compile
 echo  LET OP: CMake verwijst nog naar je eigen Qt 6.8.3!
 echo          Doe "build clean" en haal 6.8.3 uit PATH.
-cd ..
 goto fout
 
 rem --- compileren -----------------------------------------------------
 :compile
 echo  [4/5] Compileren...
-if exist wifimon.exe del wifimon.exe
-make 2>&1 | tee make.log
-if not exist wifimon.exe goto makefout
+if exist build\wifimon.exe del build\wifimon.exe
+make -C build 2>&1 | tee make.log
+if not exist build\wifimon.exe goto makefout
 
 rem --- vertaling + dist ----------------------------------------------
 echo  [5/5] Vertaling maken en dist vullen...
+mkdir -p dist
 set LREL=
 if exist %QTROOT%\bin\lrelease.exe set LREL=%QTROOT%\bin\lrelease.exe
 if "%LREL%"=="" if exist %QTROOT%\libexec\lrelease.exe set LREL=%QTROOT%\libexec\lrelease.exe
 if "%LREL%"=="" goto nolrel
-%LREL% -silent ..\wifimon_nl.ts -qm wifimon_nl.qm
+%LREL% -silent wifimon_nl.ts -qm dist\wifimon_nl.qm
 goto dist
 :nolrel
 echo  Waarschuwing: lrelease niet gevonden, programma blijft Engels.
 
 :dist
-cd ..
-md dist >nul 2>&1
 copy build\wifimon.exe dist >nul
-if exist build\wifimon_nl.qm copy build\wifimon_nl.qm dist >nul
 copy README.md dist >nul
+if not exist dist\wifimon.exe goto distfout
 
 echo.
 echo  ****************************************************
@@ -98,16 +94,19 @@ goto einde
 
 :cmakefout
 echo.
-echo  FOUT bij cmake. Laatste regels van build\cmake.log:
+echo  FOUT bij cmake. Laatste regels van cmake.log:
 tail -20 cmake.log
-cd ..
 goto fout
 
 :makefout
 echo.
-echo  FOUT bij compileren. Volledige uitvoer: build\make.log
+echo  FOUT bij compileren. Volledige uitvoer: make.log
 echo  Stuur make.log naar Claude.
-cd ..
+goto fout
+
+:distfout
+echo.
+echo  FOUT: kon dist niet vullen. Staat er een BESTAND dist? Doe: del dist
 goto fout
 
 :fout
