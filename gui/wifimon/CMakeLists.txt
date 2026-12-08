@@ -15,3 +15,9 @@ add_executable(wifimon
     trafficgraph.cpp trafficgraph.h
 )
 target_link_libraries(wifimon PRIVATE Qt6::Widgets Qt6::Network)
+
+# OS/2: link with libcx and a static libgcc (no extra gcc DLL needed)
+if(OS2 OR CMAKE_SYSTEM_NAME STREQUAL "OS2")
+    target_link_libraries(wifimon PRIVATE cx)
+    target_link_options(wifimon PRIVATE -static-libgcc)
+endif()
