@@ -1,6 +1,6 @@
 @echo off
 rem ==================================================================
-rem  build.cmd - bouwt WiFi Monitor (wifimon.exe) met Qt 6.8.5 (RPM)
+rem  build.cmd - bouwt WiFi Monitor (wifimon.exe) met Qt 6.8.5 (H:\usr\qt6-6.8.x)
 rem  Voor OS/2 CMD.EXE. Start vanuit de map gui\wifimon:
 rem      build          gewone build
 rem      build clean    alles opnieuw
@@ -13,8 +13,9 @@ echo  FOUT: start build.cmd vanuit de map gui\wifimon
 goto fout
 :inmap
 
-if "%UNIXROOT%"=="" set UNIXROOT=C:
-set QTCMAKE=%UNIXROOT%/usr/lib/cmake/Qt6
+rem --- Qt-map: pas zo nodig aan, of zet vooraf SET QTROOT=... ----------
+if "%QTROOT%"=="" set QTROOT=H:\usr\qt6-6.8.x
+set QTCMAKE=%QTROOT%\lib\cmake\Qt6
 
 echo.
 echo  ****************************************************
@@ -23,9 +24,9 @@ echo  ****************************************************
 echo.
 
 rem --- controles ------------------------------------------------------
-if exist %UNIXROOT%\usr\lib\cmake\Qt6\Qt6Config.cmake goto qtok
-echo  FOUT: Qt 6.8.5 niet gevonden in %UNIXROOT%\usr\lib\cmake\Qt6
-echo        Installeer qt6-base-devel en qt6-tools via ANPM/yum.
+if exist %QTCMAKE%\Qt6Config.cmake goto qtok
+echo  FOUT: Qt 6.8.5 niet gevonden in %QTCMAKE%
+echo        Zet de juiste map met:  SET QTROOT=x:\pad\naar\qt6
 goto fout
 :qtok
 echo  [1/5] Qt6 gevonden: %QTCMAKE%
@@ -50,7 +51,7 @@ rem --- configureren ----------------------------------------------------
 if not exist build\nul md build
 cd build
 echo  [3/5] cmake configureren...
-cmake .. -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=%UNIXROOT%/usr -DQt6_DIR=%QTCMAKE% >cmake.log 2>&1
+cmake .. -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=%QTROOT% -DQt6_DIR=%QTCMAKE% >cmake.log 2>&1
 if errorlevel 1 goto cmakefout
 grep -qi "qt6-683" CMakeCache.txt
 if errorlevel 1 goto compile
@@ -69,9 +70,8 @@ if not exist wifimon.exe goto makefout
 rem --- vertaling + dist ----------------------------------------------
 echo  [5/5] Vertaling maken en dist vullen...
 set LREL=
-if exist %UNIXROOT%\usr\lib\qt6\bin\lrelease.exe set LREL=%UNIXROOT%\usr\lib\qt6\bin\lrelease.exe
-if "%LREL%"=="" if exist %UNIXROOT%\usr\bin\lrelease-qt6.exe set LREL=%UNIXROOT%\usr\bin\lrelease-qt6.exe
-if "%LREL%"=="" if exist %UNIXROOT%\usr\bin\lrelease.exe set LREL=%UNIXROOT%\usr\bin\lrelease.exe
+if exist %QTROOT%\bin\lrelease.exe set LREL=%QTROOT%\bin\lrelease.exe
+if "%LREL%"=="" if exist %QTROOT%\libexec\lrelease.exe set LREL=%QTROOT%\libexec\lrelease.exe
 if "%LREL%"=="" goto nolrel
 %LREL% -silent ..\wifimon_nl.ts -qm wifimon_nl.qm
 goto dist
