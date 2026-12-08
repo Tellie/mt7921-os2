@@ -80,7 +80,6 @@ echo  Waarschuwing: lrelease niet gevonden, programma blijft Engels.
 
 :dist
 cd ..
-if exist dist del dist >nul 2>&1
 md dist >nul 2>&1
 copy build\wifimon.exe dist >nul
 if exist build\wifimon_nl.qm copy build\wifimon_nl.qm dist >nul
