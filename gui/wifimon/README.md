@@ -46,3 +46,9 @@ Put `wifimon_nl.qm` next to `wifimon.exe` for the Dutch user interface.
   in blue and scrolled into view) and the TCP/IP settings from `inetcfg -g all`, each with
   *Refresh* and *Save as...*.
 - OS/2 icon `wifimon.ico` (16-48 px); `tools/mkicon.py` makes it.
+
+## Version 0.4
+
+- TCP/IP settings as a table from `x:\MPTN\ETC\INETCFG.INI` (written by `inetcfg -g all`):
+  current, default, minimum, maximum. Values that differ from the default are bold, parameters
+  set with `inetcfg -s` in STARTUP.CMD are marked with `*`.

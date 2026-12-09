@@ -18,10 +18,23 @@ SystemTab::SystemTab(QWidget *parent) : QWidget(parent)
     auto *v = new QVBoxLayout(this);
     m_tabs = new QTabWidget;
     m_proto = textView();
-    m_inet = textView();
+    m_inet = new QTableWidget(0, 6);
+    m_inet->setHorizontalHeaderLabels({tr("Parameter"), tr("Current"), tr("Default"), tr("Minimum"),
+                                       tr("Maximum"), tr("Description")});
+    m_inet->horizontalHeader()->setSectionResizeMode(5, QHeaderView::Stretch);
+    m_inet->verticalHeader()->hide();
+    m_inet->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    m_inet->setSelectionBehavior(QAbstractItemView::SelectRows);
+    m_inet->setAlternatingRowColors(true);
     m_tabs->addTab(m_proto, QStringLiteral("PROTOCOL.INI"));
     m_tabs->addTab(m_inet, tr("TCP/IP (inetcfg)"));
     v->addWidget(m_tabs);
+    connect(m_tabs, &QTabWidget::currentChanged, this, [this](int i) {
+        if (i == 0)
+            m_info->setText(QStringLiteral("%1:\\IBMCOM\\PROTOCOL.INI").arg(QChar(bootDriveLetter())));
+        else if (!m_inetFile.isEmpty())
+            m_info->setText(tr("%1  -  bold = not default, * = set in STARTUP.CMD").arg(m_inetFile));
+    });
 
     auto *h = new QHBoxLayout;
     m_info = new QLabel;
@@ -85,21 +98,84 @@ void SystemTab::loadProtocolIni()
     }
 }
 
+QStringList SystemTab::startupInetcfg() const
+{
+    QStringList names;
+    QFile f(QStringLiteral("%1:\\STARTUP.CMD").arg(QChar(bootDriveLetter())));
+    if (f.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        const QRegularExpression re(QStringLiteral("^\\s*inetcfg\\s+-s\\s+(\\w+)"),
+                                    QRegularExpression::CaseInsensitiveOption);
+        for (const QString &l : QString::fromLatin1(f.readAll()).split(QLatin1Char('\n'))) {
+            QRegularExpressionMatch m = re.match(l);
+            if (m.hasMatch())
+                names << m.captured(1).toLower();
+        }
+    }
+    return names;
+}
+
 void SystemTab::loadInetcfg()
 {
-    m_inet->setPlainText(tr("Running inetcfg..."));
+    // "inetcfg -g all" writes x:\MPTN\ETC\INETCFG.INI with the current values; we then read that file
+    m_inetFile = QStringLiteral("%1:\\MPTN\\ETC\\INETCFG.INI").arg(QChar(bootDriveLetter()));
+    m_inet->setRowCount(0);
     auto *p = new QProcess(this);
     p->setProcessChannelMode(QProcess::MergedChannels);
     connect(p, &QProcess::finished, this, [this, p] {
-        QString out = QString::fromLocal8Bit(p->readAll()).trimmed();
-        if (out.isEmpty())
-            out = tr("No output from \"inetcfg -g all\" (is \\MPTN\\BIN in PATH?)");
-        m_inet->setPlainText(out);
         p->deleteLater();
+        QFile f(m_inetFile);
+        if (!f.open(QIODevice::ReadOnly | QIODevice::Text)) {
+            m_inetText = tr("Cannot open %1").arg(m_inetFile);
+            m_info->setText(m_inetText);
+            return;
+        }
+        m_inetText = QString::fromLatin1(f.readAll());
+        const QStringList fromStartup = startupInetcfg();
+        int row = 0;
+        for (const QString &line : m_inetText.split(QLatin1Char('\n'))) {
+            if (line.trimmed().isEmpty() || line.trimmed().startsWith(QLatin1Char('#')))
+                continue;
+            // name current default minimum maximum description...
+            QStringList w = line.simplified().split(QLatin1Char(' '));
+            if (w.size() < 5)
+                continue;
+            const QString desc = w.mid(5).join(QLatin1Char(' '));
+            m_inet->insertRow(row);
+            for (int c = 0; c < 5; c++)
+                m_inet->setItem(row, c, new QTableWidgetItem(w[c]));
+            m_inet->setItem(row, 5, new QTableWidgetItem(desc));
+            for (int c = 1; c < 5; c++)
+                m_inet->item(row, c)->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
+            const bool changed = w[1] != w[2];
+            const bool startup = fromStartup.contains(w[0].toLower());
+            if (changed || startup) {
+                QFont bf = m_inet->font();
+                bf.setBold(true);
+                for (int c = 0; c < 6; c++)
+                    m_inet->item(row, c)->setFont(bf);
+                m_inet->item(row, 1)->setForeground(QColor(0x1f, 0x77, 0xb4));
+                QString tip;
+                if (changed)
+                    tip = tr("Differs from the default (%1)").arg(w[2]);
+                if (startup)
+                    tip += (tip.isEmpty() ? QString() : QStringLiteral("\n")) + tr("Set in STARTUP.CMD");
+                for (int c = 0; c < 6; c++)
+                    m_inet->item(row, c)->setToolTip(tip);
+            }
+            if (startup)
+                m_inet->item(row, 0)->setText(w[0] + QStringLiteral(" *"));
+            row++;
+        }
+        m_inet->resizeColumnsToContents();
+        m_inet->horizontalHeader()->setSectionResizeMode(5, QHeaderView::Stretch);
+        if (m_tabs->currentIndex() == 1)
+            m_info->setText(tr("%1  -  bold = not default, * = set in STARTUP.CMD").arg(m_inetFile));
     });
-    connect(p, &QProcess::errorOccurred, this, [this, p](QProcess::ProcessError) {
-        m_inet->setPlainText(tr("Cannot start inetcfg: %1").arg(p->errorString()));
-        p->deleteLater();
+    connect(p, &QProcess::errorOccurred, this, [this, p](QProcess::ProcessError e) {
+        if (e == QProcess::FailedToStart) {
+            m_info->setText(tr("Cannot start inetcfg: %1").arg(p->errorString()));
+            p->deleteLater();
+        }
     });
     p->start(QStringLiteral("inetcfg"), {QStringLiteral("-g"), QStringLiteral("all")});
 }
@@ -114,5 +190,5 @@ void SystemTab::saveCurrent()
         return;
     QFile f(fn);
     if (f.open(QIODevice::WriteOnly | QIODevice::Text))
-        f.write((proto ? m_proto : m_inet)->toPlainText().toLocal8Bit());
+        f.write((proto ? m_proto->toPlainText() : m_inetText).toLocal8Bit());
 }

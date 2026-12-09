@@ -86,12 +86,19 @@
   <message><source>Exit</source><translation>Afsluiten</translation></message>
 </context>
 <context><name>SystemTab</name>
+  <message><source>Parameter</source><translation>Parameter</translation></message>
+  <message><source>Current</source><translation>Huidig</translation></message>
+  <message><source>Default</source><translation>Standaard</translation></message>
+  <message><source>Minimum</source><translation>Minimum</translation></message>
+  <message><source>Maximum</source><translation>Maximum</translation></message>
+  <message><source>Description</source><translation>Omschrijving</translation></message>
+  <message><source>Differs from the default (%1)</source><translation>Wijkt af van de standaard (%1)</translation></message>
+  <message><source>Set in STARTUP.CMD</source><translation>Ingesteld in STARTUP.CMD</translation></message>
+  <message><source>%1  -  bold = not default, * = set in STARTUP.CMD</source><translation>%1  -  vet = niet standaard, * = ingesteld in STARTUP.CMD</translation></message>
   <message><source>TCP/IP (inetcfg)</source><translation>TCP/IP (inetcfg)</translation></message>
   <message><source>Refresh</source><translation>Vernieuwen</translation></message>
   <message><source>Save as...</source><translation>Opslaan als...</translation></message>
   <message><source>Cannot open %1</source><translation>Kan %1 niet openen</translation></message>
-  <message><source>Running inetcfg...</source><translation>inetcfg wordt uitgevoerd...</translation></message>
-  <message><source>No output from &quot;inetcfg -g all&quot; (is \MPTN\BIN in PATH?)</source><translation>Geen uitvoer van &quot;inetcfg -g all&quot; (staat \MPTN\BIN in PATH?)</translation></message>
   <message><source>Cannot start inetcfg: %1</source><translation>Kan inetcfg niet starten: %1</translation></message>
   <message><source>Save as</source><translation>Opslaan als</translation></message>
   <message><source>Text files (*.txt)</source><translation>Tekstbestanden (*.txt)</translation></message>

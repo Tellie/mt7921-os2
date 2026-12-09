@@ -5,6 +5,7 @@
 class QPlainTextEdit;
 class QTabWidget;
 class QLabel;
+class QTableWidget;
 
 class SystemTab : public QWidget
 {
@@ -27,7 +28,10 @@ private:
 
     QTabWidget     *m_tabs;
     QPlainTextEdit *m_proto;
-    QPlainTextEdit *m_inet;
+    QTableWidget   *m_inet;
+    QString         m_inetText;     // inetcfg.ini as text, for Save as
+    QString         m_inetFile;
+    QStringList     startupInetcfg() const;   // parameters set by inetcfg -s in STARTUP.CMD
     QLabel         *m_info;
     bool            m_loaded = false;
 };
