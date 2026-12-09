@@ -66,7 +66,7 @@ if not exist build\wifimon.exe goto makefout
 
 rem --- vertaling + dist ----------------------------------------------
 echo  [5/5] Vertaling maken en dist vullen...
-mkdir -p dist
+md dist >nul 2>&1
 set LREL=
 if exist %QTROOT%\bin\lrelease.exe set LREL=%QTROOT%\bin\lrelease.exe
 if "%LREL%"=="" if exist %QTROOT%\libexec\lrelease.exe set LREL=%QTROOT%\libexec\lrelease.exe
