@@ -74,8 +74,14 @@ void MainWindow::stopSupplicant()
 
 void MainWindow::runDhcp()
 {
+    // One dhclient at a time: a second one on the same interface resets the address of the first and the link
+    // drops. dhclient runs as our child (no window); its output goes to the Events tab.
+    if (m_dhcp && m_dhcp->state() != QProcess::NotRunning)
+        return;
+    if (m_dhcpWindowed && m_dhcpClock.isValid())
+        return;                                 // runs in its own window: we cannot see it, never start a 2nd
     if (m_dhcpClock.isValid() && m_dhcpClock.elapsed() < 30000)
-        return;                                 // started less than 30 s ago: let it work
+        return;
     QString cmd = m_set.dhcpCmd;
     cmd.replace(QLatin1String("%i"), ifaceName());
     QStringList parts = QProcess::splitCommand(cmd);
@@ -84,19 +90,52 @@ void MainWindow::runDhcp()
     QString prog = parts.takeFirst();
     if (!prog.contains(QLatin1Char('\\')) && !prog.contains(QLatin1Char('/')))
         prog = findTool(prog);
-    // dhclient stays running (it renews the lease): start it without a window, like wpa_supplicant
-    if (m_set.suppWindow != 2) {
-        QString comspec = QString::fromLocal8Bit(qgetenv("COMSPEC"));
-        if (comspec.isEmpty())
-            comspec = QStringLiteral("cmd.exe");
-        parts = QStringList{QStringLiteral("/c"), QStringLiteral("detach"), prog} + parts;
-        prog = comspec;
+    if (!m_dhcp) {
+        m_dhcp = new QProcess(this);
+        m_dhcp->setProcessChannelMode(QProcess::MergedChannels);
+        connect(m_dhcp, &QProcess::readyRead, this, [this] {
+            while (m_dhcp->canReadLine()) {
+                const QString l = QString::fromLocal8Bit(m_dhcp->readLine()).trimmed();
+                if (!l.isEmpty())
+                    logEvent(QStringLiteral("dhclient: ") + l);
+            }
+        });
+        connect(m_dhcp, &QProcess::finished, this, [this](int code) {
+            const QString rest = QString::fromLocal8Bit(m_dhcp->readAll()).trimmed();
+            if (!rest.isEmpty())
+                logEvent(QStringLiteral("dhclient: ") + rest);
+            logEvent(tr("dhclient ended (%1)").arg(code));
+            // dhclient that needs a text window (VIO) stops at once without one: run it in a minimized window
+            if (code != 0 && m_dhcpClock.isValid() && m_dhcpClock.elapsed() < 5000 && m_lastIp.isEmpty()) {
+                QString comspec = QString::fromLocal8Bit(qgetenv("COMSPEC"));
+                if (comspec.isEmpty())
+                    comspec = QStringLiteral("cmd.exe");
+                const QStringList a = QStringList{QStringLiteral("/c"), QStringLiteral("start"), QStringLiteral("/min"),
+                                                  QStringLiteral("/win"), m_dhcp->program()} + m_dhcp->arguments();
+                if (QProcess::startDetached(comspec, a)) {
+                    m_dhcpWindowed = true;
+                    logEvent(tr("dhclient started in its own (minimized) window"));
+                }
+            }
+        });
     }
     m_dhcpClock.start();                        // also after a failure: try again in 60 s, not every second
-    if (QProcess::startDetached(prog, parts))
+    m_dhcp->start(prog, parts);
+    if (m_dhcp->waitForStarted(3000))
         logEvent(tr("DHCP started (%1)").arg(cmd));
     else
         logEvent(tr("Cannot start the DHCP command %1 (%2). Put the full path in File > Settings.").arg(cmd, prog));
+}
+
+void MainWindow::restartDhcp()
+{
+    m_dhcpWindowed = false;
+    if (m_dhcp && m_dhcp->state() != QProcess::NotRunning) {
+        m_dhcp->kill();
+        m_dhcp->waitForFinished(2000);
+    }
+    m_dhcpClock.invalidate();
+    runDhcp();
 }
 
 void MainWindow::openSettings()

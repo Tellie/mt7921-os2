@@ -62,10 +62,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), m_wpa(new WpaCtrl
                            m_wpa->request(QStringLiteral("DISCONNECT"));
                            logEvent(tr("Disconnected by the user"));
                        })
-                    << conn->addAction(tr("Get a new &IP address (DHCP)"), this, [this] {
-                           m_dhcpClock.invalidate();
-                           runDhcp();
-                       });
+                    << conn->addAction(tr("Get a new &IP address (DHCP)"), this, &MainWindow::restartDhcp);
     QMenu *view = menuBar()->addMenu(tr("&View"));
     m_deskAct = view->addAction(Icons::monitor(), tr("&Desktop monitor"));
     m_deskAct->setCheckable(true);

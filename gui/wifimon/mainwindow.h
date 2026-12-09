@@ -43,6 +43,7 @@ private slots:
     void startSupplicant();
     void stopSupplicant();
     void runDhcp();
+    void restartDhcp();
     void refreshProfiles();
     void connectToSelected();
 
@@ -57,6 +58,8 @@ private:
 
     AppSettings     m_set;
     QElapsedTimer   m_dhcpClock;
+    QProcess       *m_dhcp = nullptr;
+    bool            m_dhcpWindowed = false;
     QList<QAction *> m_manageActions;
     QPushButton    *m_connectBtn = nullptr;
     QTableWidget   *m_profiles = nullptr;
