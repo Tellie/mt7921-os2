@@ -110,7 +110,7 @@ void MainWindow::runDhcp()
             const QString rest = QString::fromLocal8Bit(m_dhcp->readAll()).trimmed();
             if (!rest.isEmpty())
                 logEvent(QStringLiteral("dhclient: ") + rest);
-            logEvent(tr("dhclient ended (%1)").arg(code));
+            logEvent(code == 0 ? tr("dhclient finished (address set)") : tr("dhclient stopped with error %1").arg(code));
             // dhclient that needs a text window (VIO) stops at once without one: run it in a minimized window
             if (code != 0 && m_dhcpClock.isValid() && m_dhcpClock.elapsed() < 5000 && m_lastIp.isEmpty()) {
                 QString comspec = QString::fromLocal8Bit(qgetenv("COMSPEC"));

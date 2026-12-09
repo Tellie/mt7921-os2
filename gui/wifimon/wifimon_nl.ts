@@ -108,7 +108,8 @@
   <message><source>wpa_supplicant is not running. Start it via the Connection menu.</source><translation>wpa_supplicant draait niet. Start hem via het menu Verbinding.</translation></message>
   <message><source>Profiles are available when WiFi Monitor manages the connection (File &gt; Settings). Until then XWLAN keeps its own profiles.</source><translation>Profielen zijn beschikbaar als WiFi-monitor de verbinding regelt (Bestand &gt; Instellingen). Tot die tijd beheert XWLAN zijn eigen profielen.</translation></message>
   <message><source>Cannot start the DHCP command %1 (%2). Put the full path in File &gt; Settings.</source><translation>Kan de DHCP-opdracht %1 niet starten (%2). Zet het volledige pad in Bestand &gt; Instellingen.</translation></message>
-  <message><source>dhclient ended (%1)</source><translation>dhclient gestopt (%1)</translation></message>
+  <message><source>dhclient finished (address set)</source><translation>dhclient klaar (adres ingesteld)</translation></message>
+  <message><source>dhclient stopped with error %1</source><translation>dhclient gestopt met fout %1</translation></message>
   <message><source>dhclient started in its own (minimized) window</source><translation>dhclient gestart in een eigen (geminimaliseerd) venster</translation></message>
   <message><source>Renewing the DHCP lease</source><translation>DHCP-lease vernieuwen</translation></message>
   <message><source>Login refused by the access point, new attempt in 3 s</source><translation>Aanmelding geweigerd door het access point, nieuwe poging over 3 s</translation></message>
