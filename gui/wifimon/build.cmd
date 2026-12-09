@@ -80,6 +80,7 @@ echo  Waarschuwing: lrelease niet gevonden, programma blijft Engels.
 copy build\wifimon.exe dist >nul
 copy README.md dist >nul
 copy wifimon.cmd dist >nul
+copy wifimon.ico dist >nul
 if not exist dist\wifimon.exe goto distfout
 
 echo.
