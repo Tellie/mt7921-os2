@@ -134,6 +134,22 @@ QIcon Icons::monitor()
     });
 }
 
+QIcon Icons::gear()
+{
+    return make([](QPainter &p) {
+        p.translate(16, 16);
+        p.setPen(Qt::NoPen);
+        p.setBrush(QColor(0x60, 0x6a, 0x74));
+        for (int i = 0; i < 8; i++) {                  // teeth
+            p.drawRoundedRect(QRectF(-3.2, -15, 6.4, 8), 1.2, 1.2);
+            p.rotate(45);
+        }
+        p.drawEllipse(QPointF(0, 0), 10.5, 10.5);
+        p.setBrush(Qt::white);
+        p.drawEllipse(QPointF(0, 0), 4.2, 4.2);
+    });
+}
+
 QColor Icons::signalColor(int dbm)
 {
     if (dbm == 0) return kGrey;

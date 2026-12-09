@@ -3,6 +3,7 @@
 #include "wpactrl.h"
 #include "trafficgraph.h"
 #include "icons.h"
+#include "systab.h"
 #include <QtWidgets>
 #include <QNetworkInterface>
 #include <QDateTime>
@@ -27,6 +28,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), m_wpa(new WpaCtrl
     m_events->setMaximumBlockCount(1000);
     tabs->addTab(m_events, Icons::bell(), tr("Events"));
     tabs->addTab(buildDriverTab(), Icons::chip(), tr("Driver"));
+    tabs->addTab(new SystemTab, Icons::gear(), tr("System"));
     setCentralWidget(tabs);
     resize(680, 480);
 

@@ -64,6 +64,7 @@
   <message><source>State: %1</source><translation>Status: %1</translation></message>
   <message><source>IP address %1</source><translation>IP-adres %1</translation></message>
   <message><source>Access point changed to %1 (channel %2)</source><translation>Overgestapt naar access point %1 (kanaal %2)</translation></message>
+  <message><source>System</source><translation>Systeem</translation></message>
 </context>
 <context><name>TrafficGraph</name>
   <message><source>-%1 s</source><translation>-%1 s</translation></message>
@@ -83,5 +84,16 @@
   <message><source>Always on top</source><translation>Altijd bovenop</translation></message>
   <message><source>Hide desktop monitor</source><translation>Bureaubladmonitor verbergen</translation></message>
   <message><source>Exit</source><translation>Afsluiten</translation></message>
+</context>
+<context><name>SystemTab</name>
+  <message><source>TCP/IP (inetcfg)</source><translation>TCP/IP (inetcfg)</translation></message>
+  <message><source>Refresh</source><translation>Vernieuwen</translation></message>
+  <message><source>Save as...</source><translation>Opslaan als...</translation></message>
+  <message><source>Cannot open %1</source><translation>Kan %1 niet openen</translation></message>
+  <message><source>Running inetcfg...</source><translation>inetcfg wordt uitgevoerd...</translation></message>
+  <message><source>No output from &quot;inetcfg -g all&quot; (is \MPTN\BIN in PATH?)</source><translation>Geen uitvoer van &quot;inetcfg -g all&quot; (staat \MPTN\BIN in PATH?)</translation></message>
+  <message><source>Cannot start inetcfg: %1</source><translation>Kan inetcfg niet starten: %1</translation></message>
+  <message><source>Save as</source><translation>Opslaan als</translation></message>
+  <message><source>Text files (*.txt)</source><translation>Tekstbestanden (*.txt)</translation></message>
 </context>
 </TS>

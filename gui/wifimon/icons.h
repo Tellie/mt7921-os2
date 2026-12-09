@@ -11,6 +11,7 @@ QIcon graph();      // traffic
 QIcon bell();       // events
 QIcon chip();       // driver
 QIcon monitor();    // desktop monitor
+QIcon gear();       // system settings
 QColor signalColor(int dbm);   // green / yellow-green / orange / red
 int    signalBars(int dbm);    // 0..4
 }

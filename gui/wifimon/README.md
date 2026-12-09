@@ -39,3 +39,10 @@ Put `wifimon_nl.qm` next to `wifimon.exe` for the Dutch user interface.
   wpa_supplicant found or gone).
 - IP address via `ifconfig lanN` when Qt cannot see the OS/2 interface.
 - Traffic graph: scale labels no longer cut off at the left.
+
+## Version 0.3
+
+- New tab **System**: PROTOCOL.INI of the boot drive (section headers bold, the MT7921 section
+  in blue and scrolled into view) and the TCP/IP settings from `inetcfg -g all`, each with
+  *Refresh* and *Save as...*.
+- OS/2 icon `wifimon.ico` (16-48 px); `tools/mkicon.py` makes it.
