@@ -28,6 +28,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), m_wpa(new WpaCtrl
     tabs->addTab(m_graph, Icons::graph(), tr("Traffic"));
     m_events = new QPlainTextEdit;
     m_events->setReadOnly(true);
+    m_events->setFont(monoFont());
     m_events->setMaximumBlockCount(1000);
     tabs->addTab(m_events, Icons::bell(), tr("Events"));
     tabs->addTab(buildDriverTab(), Icons::chip(), tr("Driver"));
@@ -200,7 +201,7 @@ QWidget *MainWindow::buildDriverTab()
     m_raw = new QPlainTextEdit;
     m_raw->setReadOnly(true);
     m_raw->setLineWrapMode(QPlainTextEdit::NoWrap);
-    m_raw->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
+    m_raw->setFont(monoFont());
     v->addWidget(m_raw);
     auto *h = new QHBoxLayout;
     h->addStretch();

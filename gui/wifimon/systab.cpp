@@ -10,7 +10,7 @@ static QPlainTextEdit *textView()
     auto *t = new QPlainTextEdit;
     t->setReadOnly(true);
     t->setLineWrapMode(QPlainTextEdit::NoWrap);
-    t->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
+    t->setFont(monoFont());
     return t;
 }
 

@@ -34,3 +34,12 @@ QString findTool(const QString &name)
     cache.insert(name, p);
     return p;
 }
+
+QFont monoFont()
+{
+    QFont f(QStringLiteral("Courier"));
+    f.setStyleHint(QFont::TypeWriter);
+    f.setFixedPitch(true);
+    f.setPointSize(10);
+    return f;
+}
