@@ -55,13 +55,17 @@ SettingsDialog::SettingsDialog(const AppSettings &s, QWidget *parent) : QDialog(
     m_extra = new QLineEdit(s.extraArgs);
     m_extra->setPlaceholderText(tr("optional, e.g. -dd -f C:\\wpa.log"));
     form->addRow(tr("Extra wpa_supplicant options:"), m_extra);
+    m_window = new QComboBox;
+    m_window->addItems({tr("no window (in the background)"), tr("minimized"), tr("normal window")});
+    m_window->setCurrentIndex(qBound(0, s.suppWindow, 2));
+    form->addRow(tr("wpa_supplicant window:"), m_window);
     v->addWidget(box);
 
     auto enable = [this](bool on) {
         for (QWidget *w : {static_cast<QWidget *>(m_auto), static_cast<QWidget *>(m_dhcp),
                            static_cast<QWidget *>(m_supp), static_cast<QWidget *>(m_conf),
                            static_cast<QWidget *>(m_iface), static_cast<QWidget *>(m_dhcpCmd),
-                           static_cast<QWidget *>(m_extra)})
+                           static_cast<QWidget *>(m_extra), static_cast<QWidget *>(m_window)})
             w->setEnabled(on);
     };
     connect(m_manage, &QCheckBox::toggled, this, enable);
@@ -85,5 +89,6 @@ AppSettings SettingsDialog::result() const
     s.iface = m_iface->text().trimmed();
     s.dhcpCmd = m_dhcpCmd->text().trimmed();
     s.extraArgs = m_extra->text().trimmed();
+    s.suppWindow = m_window->currentIndex();
     return s;
 }

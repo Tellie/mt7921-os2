@@ -22,6 +22,7 @@ AppSettings AppSettings::load()
     a.iface = s.value(QStringLiteral("iface")).toString();
     a.dhcpCmd = s.value(QStringLiteral("dhcpcmd"), QStringLiteral("dhclient %i")).toString();
     a.extraArgs = s.value(QStringLiteral("extra")).toString();
+    a.suppWindow = s.value(QStringLiteral("window"), 1).toInt();
     s.endGroup();
     if (a.supplicant.isEmpty())
         a.supplicant = guessSupplicant();
@@ -42,6 +43,7 @@ void AppSettings::save() const
     s.setValue(QStringLiteral("iface"), iface);
     s.setValue(QStringLiteral("dhcpcmd"), dhcpCmd);
     s.setValue(QStringLiteral("extra"), extraArgs);
+    s.setValue(QStringLiteral("window"), suppWindow);
     s.endGroup();
 }
 

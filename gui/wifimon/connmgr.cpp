@@ -45,8 +45,21 @@ void MainWindow::startSupplicant()
     if (!m_set.extraArgs.isEmpty())
         args += QProcess::splitCommand(m_set.extraArgs);
     const QString dir = QFileInfo(m_set.supplicant).absolutePath();
+    // window: 0 = none (DETACH), 1 = minimized (START /MIN), 2 = normal
+    QString prog = m_set.supplicant;
+    QStringList pargs = args;
+    if (m_set.suppWindow != 2) {
+        QString comspec = QString::fromLocal8Bit(qgetenv("COMSPEC"));
+        if (comspec.isEmpty())
+            comspec = QStringLiteral("cmd.exe");
+        pargs = QStringList{QStringLiteral("/c")}
+              + (m_set.suppWindow == 0 ? QStringList{QStringLiteral("detach")}
+                                       : QStringList{QStringLiteral("start"), QStringLiteral("/min"), QStringLiteral("/win")})
+              + QStringList{m_set.supplicant} + args;
+        prog = comspec;
+    }
     qint64 pid = 0;
-    if (QProcess::startDetached(m_set.supplicant, args, dir, &pid))
+    if (QProcess::startDetached(prog, pargs, dir, &pid))
         logEvent(tr("wpa_supplicant started (%1 %2)").arg(m_set.supplicant, args.join(QLatin1Char(' '))));
     else
         logEvent(tr("Cannot start %1").arg(m_set.supplicant));

@@ -5,6 +5,7 @@
 
 class QCheckBox;
 class QLineEdit;
+class QComboBox;
 
 class SettingsDialog : public QDialog
 {
@@ -15,5 +16,6 @@ public:
 
 private:
     QCheckBox *m_manage, *m_auto, *m_dhcp;
+    QComboBox *m_window;
     QLineEdit *m_supp, *m_conf, *m_iface, *m_dhcpCmd, *m_extra;
 };

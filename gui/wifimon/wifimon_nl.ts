@@ -146,6 +146,10 @@
   <message><source>Text files (*.txt)</source><translation>Tekstbestanden (*.txt)</translation></message>
 </context>
 <context><name>SettingsDialog</name>
+  <message><source>no window (in the background)</source><translation>geen venster (op de achtergrond)</translation></message>
+  <message><source>minimized</source><translation>geminimaliseerd</translation></message>
+  <message><source>normal window</source><translation>normaal venster</translation></message>
+  <message><source>wpa_supplicant window:</source><translation>wpa_supplicant-venster:</translation></message>
   <message><source>Settings</source><translation>Instellingen</translation></message>
   <message><source>WiFi Monitor manages the connection (instead of XWLAN)</source><translation>WiFi-monitor regelt de verbinding (in plaats van XWLAN)</translation></message>
   <message><source>Switch XWLAN off (or remove the widget) when you use this: two programs must not control wpa_supplicant at the same time.</source><translation>Zet XWLAN uit (of haal de widget weg) als je dit gebruikt: twee programma's mogen wpa_supplicant niet tegelijk besturen.</translation></message>

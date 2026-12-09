@@ -454,6 +454,10 @@ void MainWindow::scanNow()
 
 void MainWindow::onEvent(const QString &text)
 {
+    // scan bookkeeping only clutters the list
+    if (text.startsWith(QLatin1String("CTRL-EVENT-BSS-ADDED")) || text.startsWith(QLatin1String("CTRL-EVENT-BSS-REMOVED")) ||
+        text.startsWith(QLatin1String("CTRL-EVENT-SCAN-STARTED")) || text.startsWith(QLatin1String("CTRL-EVENT-SCAN-RESULTS")))
+        return;
     m_events->appendPlainText(QDateTime::currentDateTime().toString(QStringLiteral("HH:mm:ss  ")) + text);
     if (!m_set.manage || text.startsWith(QLatin1String("* ")))
         return;

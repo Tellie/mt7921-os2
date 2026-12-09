@@ -11,6 +11,7 @@ struct AppSettings {
     QString config;                // wpa_supplicant config file (profiles)
     QString iface;                 // "lan1"; empty = from the driver (LANNUM=)
     QString dhcpCmd;               // e.g. "dhclient %i"  (%i = interface)
+    int     suppWindow = 1;        // wpa_supplicant window: 0 none, 1 minimized, 2 normal
     QString extraArgs;             // extra wpa_supplicant options, e.g. "-dd -f C:\wpa.log"
 
     static AppSettings load();
