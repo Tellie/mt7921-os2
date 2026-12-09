@@ -6,6 +6,7 @@
 #include <QNetworkDatagram>
 #include <QHostAddress>
 #include <QElapsedTimer>
+#include <QDateTime>
 
 WpaCtrl::WpaCtrl(QObject *parent, quint16 port)
     : QObject(parent), m_cmd(new QUdpSocket(this)), m_mon(new QUdpSocket(this)), m_port(port)
@@ -80,10 +81,26 @@ void WpaCtrl::attach()
     }
 }
 
+void WpaCtrl::reattach()
+{
+    // wpa_supplicant keeps every ATTACH as a separate monitor, even from the same socket: detach the old one
+    // first, or each event arrives twice
+    if (!m_monCookie.isEmpty())
+        exchange(m_mon, m_monCookie + " DETACH", 300);
+    m_monCookie.clear();
+    m_attached = false;
+    attach();
+}
+
 void WpaCtrl::readEvents()
 {
     while (m_mon->hasPendingDatagrams()) {
         QByteArray d = m_mon->receiveDatagram().data();
+        const qint64 now = QDateTime::currentMSecsSinceEpoch();
+        if (d == m_lastEvent && now - m_lastEventMs < 500)
+            continue;                                      // duplicate from a second monitor registration
+        m_lastEvent = d;
+        m_lastEventMs = now;
         if (d.startsWith('<')) {
             int e = d.indexOf('>');
             emit event(QString::fromUtf8(e > 0 ? d.mid(e + 1) : d).trimmed());

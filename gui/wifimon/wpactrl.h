@@ -20,7 +20,7 @@ public:
 
     // Registers as a monitor: wpa_supplicant then sends its events ("<3>CTRL-EVENT-...") to us.
     void attach();
-    void reattach() { m_monCookie.clear(); m_attached = false; attach(); }
+    void reattach();
     bool attached() const { return m_attached; }
 
 signals:
@@ -40,4 +40,6 @@ private:
     quint16     m_port;
     bool        m_ok = false;
     bool        m_attached = false;
+    QByteArray  m_lastEvent;       // the same event twice in a row (double ATTACH): shown once
+    qint64      m_lastEventMs = 0;
 };
