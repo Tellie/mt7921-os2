@@ -111,6 +111,7 @@
   <message><source>dhclient ended (%1)</source><translation>dhclient gestopt (%1)</translation></message>
   <message><source>dhclient started in its own (minimized) window</source><translation>dhclient gestart in een eigen (geminimaliseerd) venster</translation></message>
   <message><source>Renewing the DHCP lease</source><translation>DHCP-lease vernieuwen</translation></message>
+  <message><source>Login refused by the access point, new attempt in 3 s</source><translation>Aanmelding geweigerd door het access point, nieuwe poging over 3 s</translation></message>
 </context>
 <context><name>TrafficGraph</name>
   <message><source>-%1 s</source><translation>-%1 s</translation></message>

@@ -476,7 +476,21 @@ void MainWindow::onEvent(const QString &text)
             runDhcp();                              // straight away, not after XWLAN's delay
     } else if (text.startsWith(QLatin1String("CTRL-EVENT-DISCONNECTED"))) {
         refreshProfiles();
+    } else if (text.startsWith(QLatin1String("CTRL-EVENT-AUTH-REJECT"))) {
+        // The AP refused the WPA3 (SAE) login, often status 30 "try again later" right after a reboot: the AP
+        // still has our old PMF-protected connection. wpa_supplicant would wait 60 s for a timeout; start a
+        // new attempt after 3 s instead (at most 3 times in a row).
+        if (m_authRetries < 3) {
+            m_authRetries++;
+            logEvent(tr("Login refused by the access point, new attempt in 3 s"));
+            QTimer::singleShot(3000, this, [this] {
+                m_wpa->request(QStringLiteral("DISCONNECT"));
+                m_wpa->request(QStringLiteral("REASSOCIATE"));
+            });
+        }
     }
+    if (text.startsWith(QLatin1String("CTRL-EVENT-CONNECTED")))
+        m_authRetries = 0;
 }
 
 void MainWindow::saveDriverStatus()

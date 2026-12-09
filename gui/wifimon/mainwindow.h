@@ -60,6 +60,7 @@ private:
     QElapsedTimer   m_dhcpClock;
     QProcess       *m_dhcp = nullptr;
     bool            m_dhcpWindowed = false;
+    int             m_authRetries = 0;
     QList<QAction *> m_manageActions;
     QPushButton    *m_connectBtn = nullptr;
     QTableWidget   *m_profiles = nullptr;
