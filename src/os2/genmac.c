@@ -12,7 +12,7 @@
  */
 #include "drv.h"
 
-USHORT g_scans, g_scan_short, g_scan_reset, g_scan_ch;   /* scans; short ones (one channel); firmware resets   */
+USHORT g_scans, g_scan_short, g_scan_reset, g_scan_ch, g_join_scans;   /* scans; short ones (one channel); firmware resets   */
 
 /* Channels heard since t0: a full scan of a normal neighbourhood hears several. */
 static USHORT scan_channels(ULONG t0)
@@ -195,6 +195,42 @@ static void note_unsupp(int is_set, ULONG oid)
 }
 
 /* The 32-bit OIDs are compared explicitly (the RTL driver found switch() on 32-bit constants unreliable). */
+/* One full scan (with the warm-reboot retry and firmware reset of v0.56). Used by OID_802_11_BSSID_LIST_SCAN
+ * and, since v0.58, by a join for an SSID that is not in the scan table yet (wpa_supplicant with ap_scan=2
+ * started right at boot sets the SSID before anyone scanned). */
+static void do_scan(void)
+{
+   ULONG t0 = dd_ms();
+
+   g_scanning = 1;
+   sta_age();
+   g_scans++;
+   if (hw_scan() != 0)
+      tstr("[scan failed]");
+   g_scan_ch = scan_channels(t0);
+   if (g_scan_ch <= 1) {
+      /* After a warm reboot the reused firmware sometimes ends a scan after the first channel. Scan
+       * again; still short on a reused firmware: reset and reload it once, then scan. */
+      g_scan_short++;
+      hw_scan();
+      g_scan_ch = scan_channels(t0);
+      if (g_scan_ch <= 1 && hw_warm() && !g_scan_reset) {
+         g_scan_reset = 1;
+         tstr("[mt: scan incomplete, firmware reset]"); tnl();
+         hw_down();
+         hw_force_cold();
+         g_hw_failed = 0;
+         hw_up();
+         if (g_hw_ready) {
+            hw_scan();
+            g_scan_ch = scan_channels(t0);
+         }
+      }
+   }
+   g_scan_end = dd_ms();
+   g_scanning = 0;
+}
+
 static void oid_request(int is_set, ULONG oid, UCHAR FAR *dat, USHORT dlen)
 {
    ULONG  val;
@@ -378,35 +414,7 @@ static void oid_request(int is_set, ULONG oid, UCHAR FAR *dat, USHORT dlen)
       if (!g_hw_ready) { g_st = NDIS_STATUS_ADAPTER_NOT_READY; return; }
       /* joined: stay on the AP's channel; a scan less than 4 s old is still good */
       if (!g_joined && !(g_nnet && g_scan_end && (long)(dd_ms() - g_scan_end) < 4000L)) {
-         ULONG t0 = dd_ms();
-
-         g_scanning = 1;
-         sta_age();
-         g_scans++;
-         if (hw_scan() != 0)
-            tstr("[scan failed]");
-         g_scan_ch = scan_channels(t0);
-         if (g_scan_ch <= 1) {
-            /* After a warm reboot the reused firmware sometimes ends a scan after the first channel. Scan
-             * again; still short on a reused firmware: reset and reload it once, then scan. */
-            g_scan_short++;
-            hw_scan();
-            g_scan_ch = scan_channels(t0);
-            if (g_scan_ch <= 1 && hw_warm() && !g_scan_reset) {
-               g_scan_reset = 1;
-               tstr("[mt: scan incomplete, firmware reset]"); tnl();
-               hw_down();
-               hw_force_cold();
-               g_hw_failed = 0;
-               hw_up();
-               if (g_hw_ready) {
-                  hw_scan();
-                  g_scan_ch = scan_channels(t0);
-               }
-            }
-         }
-         g_scan_end = dd_ms();
-         g_scanning = 0;
+         do_scan();
          g_st = NDIS_STATUS_SUCCESS;
          g_olen = 0;
       }
@@ -465,8 +473,17 @@ static void oid_request(int is_set, ULONG oid, UCHAR FAR *dat, USHORT dlen)
          return;
       }
       g_pj = 0;
-      if (sta_join(g_wany ? (UCHAR FAR *)0 : (UCHAR FAR *)g_wbssid, g_wany))
-         g_st = NDIS_STATUS_FAILURE;
+      if (sta_join(g_wany ? (UCHAR FAR *)0 : (UCHAR FAR *)g_wbssid, g_wany)) {
+         /* not in the scan table (no scan yet, e.g. right after boot): scan once and try again */
+         if (g_jfail == 1 && g_hw_ready) {
+            g_join_scans++;
+            do_scan();
+            if (sta_join(g_wany ? (UCHAR FAR *)0 : (UCHAR FAR *)g_wbssid, g_wany))
+               g_st = NDIS_STATUS_FAILURE;
+         } else {
+            g_st = NDIS_STATUS_FAILURE;
+         }
+      }
       return;
    }
    if (oid == OID_802_11_ADD_KEY) {                    /* NDIS_802_11_KEY: len@0 index@4 keylen@8 bssid@12 rsc@24 key@32 */
