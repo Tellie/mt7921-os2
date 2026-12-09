@@ -4,6 +4,9 @@
 #include <QMap>
 #include "drvstatus.h"
 #include "deskmon.h"
+#include "settings.h"
+#include <QElapsedTimer>
+#include <QList>
 
 class QLabel;
 class QProgressBar;
@@ -14,6 +17,7 @@ class WpaCtrl;
 class TrafficGraph;
 class QProcess;
 class QAction;
+class QPushButton;
 
 class MainWindow : public QMainWindow
 {
@@ -34,11 +38,30 @@ private slots:
     void saveDriverStatus();
     void readIfconfig();
     void openFromDesk();
+    // phase 2 (connmgr.cpp)
+    void openSettings();
+    void startSupplicant();
+    void stopSupplicant();
+    void runDhcp();
+    void refreshProfiles();
+    void connectToSelected();
 
 private:
     QWidget *buildConnectionTab();
     QWidget *buildNetworksTab();
     QWidget *buildDriverTab();
+    QWidget *buildProfilesTab();
+    QString ifaceName() const;
+    bool ensureConfigFile();
+    void applyManageMode();
+
+    AppSettings     m_set;
+    QElapsedTimer   m_dhcpClock;
+    QList<QAction *> m_manageActions;
+    QPushButton    *m_connectBtn = nullptr;
+    QTableWidget   *m_profiles = nullptr;
+    QWidget        *m_profilesTabWidget = nullptr;
+    QLabel         *m_profilesHint = nullptr;
     static QMap<QString, QString> keyValues(const QString &text);
     static int channelOf(int freqMHz);
     static QString securityOf(const QString &flags);

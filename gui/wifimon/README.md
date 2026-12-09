@@ -52,3 +52,23 @@ Put `wifimon_nl.qm` next to `wifimon.exe` for the Dutch user interface.
 - TCP/IP settings as a table from `x:\MPTN\ETC\INETCFG.INI` (written by `inetcfg -g all`):
   current, default, minimum, maximum. Values that differ from the default are bold, parameters
   set with `inetcfg -s` in STARTUP.CMD are marked with `*`.
+
+## Version 0.5 - phase 2: WiFi Monitor can replace XWLAN
+
+*File > Settings > "WiFi Monitor manages the connection"*. Then WiFi Monitor:
+
+- starts wpa_supplicant itself (`-i lanN -c wifimon.conf -C dummy`), right when WiFi Monitor starts,
+  without waiting for the XCenter;
+- keeps the profiles in its own wpa_supplicant file `wifimon.conf` (next to wifimon.exe by default,
+  `update_config=1`, `ap_scan=2`, like XWLAN);
+- *Networks* tab: **Connect...** (or double-click) asks the password once and saves the profile;
+  WPA2 networks get WPA3 automatically from our patched wpa_supplicant when the router offers it;
+- new *Profiles* tab: connect, disconnect, forget;
+- runs the DHCP command (default `dhclient %i`) immediately after `CTRL-EVENT-CONNECTED`, and again
+  after 60 s if there is still no address;
+- menu *Connection*: start/stop wpa_supplicant, reconnect, disconnect, new IP address.
+
+Switch XWLAN off when you use this: two programs must not control wpa_supplicant at the same time.
+Start WiFi Monitor early, e.g. in STARTUP.CMD:
+
+    start "WiFi Monitor" /min /c E:\mt7921-os2\gui\wifimon\dist\wifimon.cmd -mini

@@ -65,6 +65,48 @@
   <message><source>IP address %1</source><translation>IP-adres %1</translation></message>
   <message><source>Access point changed to %1 (channel %2)</source><translation>Overgestapt naar access point %1 (kanaal %2)</translation></message>
   <message><source>System</source><translation>Systeem</translation></message>
+  <message><source>Profiles</source><translation>Profielen</translation></message>
+  <message><source>&amp;Settings...</source><translation>&amp;Instellingen...</translation></message>
+  <message><source>&amp;Connection</source><translation>&amp;Verbinding</translation></message>
+  <message><source>&amp;Start wpa_supplicant</source><translation>wpa_supplicant &amp;starten</translation></message>
+  <message><source>S&amp;top wpa_supplicant</source><translation>wpa_supplicant s&amp;toppen</translation></message>
+  <message><source>&amp;Reconnect</source><translation>&amp;Opnieuw verbinden</translation></message>
+  <message><source>Reconnecting</source><translation>Opnieuw verbinden</translation></message>
+  <message><source>&amp;Disconnect</source><translation>Verbinding &amp;verbreken</translation></message>
+  <message><source>Disconnected by the user</source><translation>Verbinding verbroken door de gebruiker</translation></message>
+  <message><source>Get a new &amp;IP address (DHCP)</source><translation>Nieuw &amp;IP-adres ophalen (DHCP)</translation></message>
+  <message><source>WiFi Monitor manages the connection (interface %1)</source><translation>WiFi-monitor regelt de verbinding (interface %1)</translation></message>
+  <message><source>Connect...</source><translation>Verbinden...</translation></message>
+  <message><source>Cannot create the profiles file %1</source><translation>Kan het profielenbestand %1 niet maken</translation></message>
+  <message><source>Profiles file %1 created</source><translation>Profielenbestand %1 gemaakt</translation></message>
+  <message><source>wpa_supplicant is already running</source><translation>wpa_supplicant draait al</translation></message>
+  <message><source>wpa_supplicant started (%1 %2)</source><translation>wpa_supplicant gestart (%1 %2)</translation></message>
+  <message><source>Cannot start %1</source><translation>Kan %1 niet starten</translation></message>
+  <message><source>wpa_supplicant stopped</source><translation>wpa_supplicant gestopt</translation></message>
+  <message><source>DHCP started (%1)</source><translation>DHCP gestart (%1)</translation></message>
+  <message><source>Cannot start the DHCP command %1</source><translation>Kan de DHCP-opdracht %1 niet starten</translation></message>
+  <message><source>WiFi Monitor now manages the connection</source><translation>WiFi-monitor regelt nu de verbinding</translation></message>
+  <message><source>Status</source><translation>Status</translation></message>
+  <message><source>Connect</source><translation>Verbinden</translation></message>
+  <message><source>Disconnect</source><translation>Verbreken</translation></message>
+  <message><source>Forget</source><translation>Vergeten</translation></message>
+  <message><source>Connecting to %1</source><translation>Verbinden met %1</translation></message>
+  <message><source>Forget network</source><translation>Netwerk vergeten</translation></message>
+  <message><source>Forget %1 and its password?</source><translation>%1 en het wachtwoord vergeten?</translation></message>
+  <message><source>Profile %1 removed</source><translation>Profiel %1 verwijderd</translation></message>
+  <message><source>connected</source><translation>verbonden</translation></message>
+  <message><source>off</source><translation>uit</translation></message>
+  <message><source>saved</source><translation>opgeslagen</translation></message>
+  <message><source>Select a network first.</source><translation>Kies eerst een netwerk.</translation></message>
+  <message><source>Connect to %1</source><translation>Verbinden met %1</translation></message>
+  <message><source>Password for %1:</source><translation>Wachtwoord voor %1:</translation></message>
+  <message><source>Password for %1 (empty = keep the saved one):</source><translation>Wachtwoord voor %1 (leeg = opgeslagen wachtwoord houden):</translation></message>
+  <message><source>A WPA password has at least 8 characters.</source><translation>Een WPA-wachtwoord heeft minstens 8 tekens.</translation></message>
+  <message><source>ADD_NETWORK failed: %1</source><translation>ADD_NETWORK mislukt: %1</translation></message>
+  <message><source>The password was not accepted by wpa_supplicant</source><translation>wpa_supplicant accepteerde het wachtwoord niet</translation></message>
+  <message><source>Could not save the profile (is wpa_supplicant started with -c %1?)</source><translation>Kon het profiel niet opslaan (is wpa_supplicant gestart met -c %1?)</translation></message>
+  <message><source>wpa_supplicant is not running. Start it via the Connection menu.</source><translation>wpa_supplicant draait niet. Start hem via het menu Verbinding.</translation></message>
+  <message><source>Profiles are available when WiFi Monitor manages the connection (File &gt; Settings). Until then XWLAN keeps its own profiles.</source><translation>Profielen zijn beschikbaar als WiFi-monitor de verbinding regelt (Bestand &gt; Instellingen). Tot die tijd beheert XWLAN zijn eigen profielen.</translation></message>
 </context>
 <context><name>TrafficGraph</name>
   <message><source>-%1 s</source><translation>-%1 s</translation></message>
@@ -102,5 +144,23 @@
   <message><source>Cannot start inetcfg: %1</source><translation>Kan inetcfg niet starten: %1</translation></message>
   <message><source>Save as</source><translation>Opslaan als</translation></message>
   <message><source>Text files (*.txt)</source><translation>Tekstbestanden (*.txt)</translation></message>
+</context>
+<context><name>SettingsDialog</name>
+  <message><source>Settings</source><translation>Instellingen</translation></message>
+  <message><source>WiFi Monitor manages the connection (instead of XWLAN)</source><translation>WiFi-monitor regelt de verbinding (in plaats van XWLAN)</translation></message>
+  <message><source>Switch XWLAN off (or remove the widget) when you use this: two programs must not control wpa_supplicant at the same time.</source><translation>Zet XWLAN uit (of haal de widget weg) als je dit gebruikt: twee programma's mogen wpa_supplicant niet tegelijk besturen.</translation></message>
+  <message><source>Connection</source><translation>Verbinding</translation></message>
+  <message><source>Start wpa_supplicant when WiFi Monitor starts</source><translation>wpa_supplicant starten als WiFi-monitor start</translation></message>
+  <message><source>Get an IP address (DHCP) after connecting</source><translation>Na het verbinden een IP-adres ophalen (DHCP)</translation></message>
+  <message><source>wpa_supplicant:</source><translation>wpa_supplicant:</translation></message>
+  <message><source>Programs (*.exe)</source><translation>Programma's (*.exe)</translation></message>
+  <message><source>Profiles file:</source><translation>Profielenbestand:</translation></message>
+  <message><source>Config files (*.conf)</source><translation>Configuratiebestanden (*.conf)</translation></message>
+  <message><source>automatic (from the driver), e.g. lan1</source><translation>automatisch (van de driver), bv. lan1</translation></message>
+  <message><source>Interface:</source><translation>Interface:</translation></message>
+  <message><source>%i is replaced by the interface, e.g. lan1</source><translation>%i wordt vervangen door de interface, bv. lan1</translation></message>
+  <message><source>DHCP command:</source><translation>DHCP-opdracht:</translation></message>
+  <message><source>optional, e.g. -dd -f C:\wpa.log</source><translation>optioneel, bv. -dd -f C:\wpa.log</translation></message>
+  <message><source>Extra wpa_supplicant options:</source><translation>Extra wpa_supplicant-opties:</translation></message>
 </context>
 </TS>

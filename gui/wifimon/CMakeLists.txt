@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(wifimon VERSION 0.4 LANGUAGES CXX)
+project(wifimon VERSION 0.5 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -18,6 +18,9 @@ add_executable(wifimon
     systab.cpp systab.h
     bootdrive.cpp
     tools.cpp tools.h
+    settings.cpp settings.h
+    settingsdlg.cpp settingsdlg.h
+    connmgr.cpp
 )
 target_link_libraries(wifimon PRIVATE Qt6::Widgets Qt6::Network)
 

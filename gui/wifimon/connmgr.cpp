@@ -1,0 +1,292 @@
+// connmgr.cpp - phase 2: WiFi Monitor manages the connection itself (instead of XWLAN):
+// starts wpa_supplicant with its own profiles file, connects to networks, runs DHCP.
+// Part of the mt7921-os2 WiFi GUI. GPL-2.0.
+#include "mainwindow.h"
+#include "wpactrl.h"
+#include "tools.h"
+#include "icons.h"
+#include "settingsdlg.h"
+#include <QtWidgets>
+
+QString MainWindow::ifaceName() const
+{
+    if (!m_set.iface.isEmpty())
+        return m_set.iface;
+    return QStringLiteral("lan%1").arg(m_drv.lanNum >= 0 ? m_drv.lanNum : 1);
+}
+
+bool MainWindow::ensureConfigFile()
+{
+    QFile f(m_set.config);
+    if (f.exists())
+        return true;
+    if (!f.open(QIODevice::WriteOnly | QIODevice::Text)) {
+        logEvent(tr("Cannot create the profiles file %1").arg(m_set.config));
+        return false;
+    }
+    f.write("# WiFi Monitor (mt7921-os2) - wpa_supplicant profiles. Written by WiFi Monitor.\n"
+            "ctrl_interface=dummy\n"
+            "update_config=1\n"
+            "ap_scan=2\n");
+    logEvent(tr("Profiles file %1 created").arg(m_set.config));
+    return true;
+}
+
+void MainWindow::startSupplicant()
+{
+    if (m_wpa->request(QStringLiteral("PING"), 300).startsWith(QLatin1String("PONG"))) {
+        logEvent(tr("wpa_supplicant is already running"));
+        return;
+    }
+    if (!ensureConfigFile())
+        return;
+    QStringList args = {QStringLiteral("-i"), ifaceName(), QStringLiteral("-c"), m_set.config,
+                        QStringLiteral("-C"), QStringLiteral("dummy")};
+    if (!m_set.extraArgs.isEmpty())
+        args += QProcess::splitCommand(m_set.extraArgs);
+    const QString dir = QFileInfo(m_set.supplicant).absolutePath();
+    qint64 pid = 0;
+    if (QProcess::startDetached(m_set.supplicant, args, dir, &pid))
+        logEvent(tr("wpa_supplicant started (%1 %2)").arg(m_set.supplicant, args.join(QLatin1Char(' '))));
+    else
+        logEvent(tr("Cannot start %1").arg(m_set.supplicant));
+    m_tick = 0;                                 // ask STATUS again right away
+}
+
+void MainWindow::stopSupplicant()
+{
+    m_wpa->request(QStringLiteral("TERMINATE"), 1000);
+    logEvent(tr("wpa_supplicant stopped"));
+}
+
+void MainWindow::runDhcp()
+{
+    if (m_dhcpClock.isValid() && m_dhcpClock.elapsed() < 30000)
+        return;                                 // started less than 30 s ago: let it work
+    QString cmd = m_set.dhcpCmd;
+    cmd.replace(QLatin1String("%i"), ifaceName());
+    QStringList parts = QProcess::splitCommand(cmd);
+    if (parts.isEmpty())
+        return;
+    QString prog = parts.takeFirst();
+    if (!prog.contains(QLatin1Char('\\')) && !prog.contains(QLatin1Char('/')))
+        prog = findTool(prog);
+    if (QProcess::startDetached(prog, parts)) {
+        m_dhcpClock.start();
+        logEvent(tr("DHCP started (%1)").arg(cmd));
+    } else {
+        logEvent(tr("Cannot start the DHCP command %1").arg(cmd));
+    }
+}
+
+void MainWindow::openSettings()
+{
+    SettingsDialog d(m_set, this);
+    if (d.exec() != QDialog::Accepted)
+        return;
+    const bool wasManaged = m_set.manage;
+    m_set = d.result();
+    m_set.save();
+    applyManageMode();
+    if (m_set.manage && !wasManaged) {
+        logEvent(tr("WiFi Monitor now manages the connection"));
+        if (m_set.autoStart && !m_wpa->ok())
+            startSupplicant();
+    }
+}
+
+void MainWindow::applyManageMode()
+{
+    for (QAction *a : m_manageActions)
+        a->setEnabled(m_set.manage);
+    m_connectBtn->setEnabled(m_set.manage);
+    m_profilesTabWidget->setEnabled(m_set.manage);
+    m_profilesHint->setVisible(!m_set.manage);
+}
+
+QWidget *MainWindow::buildProfilesTab()
+{
+    auto *outer = new QWidget;
+    auto *ov = new QVBoxLayout(outer);
+    m_profilesHint = new QLabel(tr("Profiles are available when WiFi Monitor manages the connection "
+                                   "(File > Settings). Until then XWLAN keeps its own profiles."));
+    m_profilesHint->setWordWrap(true);
+    ov->addWidget(m_profilesHint);
+
+    m_profilesTabWidget = new QWidget;
+    auto *v = new QVBoxLayout(m_profilesTabWidget);
+    v->setContentsMargins(0, 0, 0, 0);
+    m_profiles = new QTableWidget(0, 2);
+    m_profiles->setHorizontalHeaderLabels({tr("Network"), tr("Status")});
+    m_profiles->horizontalHeader()->setSectionResizeMode(0, QHeaderView::Stretch);
+    m_profiles->verticalHeader()->hide();
+    m_profiles->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    m_profiles->setSelectionBehavior(QAbstractItemView::SelectRows);
+    m_profiles->setSelectionMode(QAbstractItemView::SingleSelection);
+    v->addWidget(m_profiles);
+    auto *h = new QHBoxLayout;
+    auto *con = new QPushButton(Icons::wifi(), tr("Connect"));
+    auto *dis = new QPushButton(tr("Disconnect"));
+    auto *del = new QPushButton(tr("Forget"));
+    h->addWidget(con);
+    h->addWidget(dis);
+    h->addStretch();
+    h->addWidget(del);
+    v->addLayout(h);
+    ov->addWidget(m_profilesTabWidget, 1);
+
+    auto selectedId = [this]() -> QString {
+        int r = m_profiles->currentRow();
+        return r < 0 ? QString() : m_profiles->item(r, 0)->data(Qt::UserRole).toString();
+    };
+    connect(con, &QPushButton::clicked, this, [this, selectedId] {
+        const QString id = selectedId();
+        if (id.isEmpty())
+            return;
+        m_wpa->request(QStringLiteral("SELECT_NETWORK ") + id);
+        m_wpa->request(QStringLiteral("REASSOCIATE"));
+        logEvent(tr("Connecting to %1").arg(m_profiles->item(m_profiles->currentRow(), 0)->text()));
+        QTimer::singleShot(1000, this, &MainWindow::refreshProfiles);
+    });
+    connect(m_profiles, &QTableWidget::cellDoubleClicked, con, &QPushButton::click);
+    connect(dis, &QPushButton::clicked, this, [this] {
+        m_wpa->request(QStringLiteral("DISCONNECT"));
+        logEvent(tr("Disconnected by the user"));
+        QTimer::singleShot(1000, this, &MainWindow::refreshProfiles);
+    });
+    connect(del, &QPushButton::clicked, this, [this, selectedId] {
+        const QString id = selectedId();
+        if (id.isEmpty())
+            return;
+        const QString name = m_profiles->item(m_profiles->currentRow(), 0)->text();
+        if (QMessageBox::question(this, tr("Forget network"), tr("Forget %1 and its password?").arg(name))
+            != QMessageBox::Yes)
+            return;
+        m_wpa->request(QStringLiteral("REMOVE_NETWORK ") + id);
+        m_wpa->request(QStringLiteral("SAVE_CONFIG"));
+        logEvent(tr("Profile %1 removed").arg(name));
+        refreshProfiles();
+    });
+    return outer;
+}
+
+void MainWindow::refreshProfiles()
+{
+    if (!m_set.manage || !m_wpa->ok())
+        return;
+    const QString r = m_wpa->request(QStringLiteral("LIST_NETWORKS"), 1000);
+    const QStringList lines = r.split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+    const QString keep = m_profiles->currentRow() >= 0 ? m_profiles->item(m_profiles->currentRow(), 0)->text()
+                                                       : QString();
+    m_profiles->setRowCount(0);
+    for (int i = 1; i < lines.size(); i++) {           // line 0: "network id / ssid / bssid / flags"
+        const QStringList f = lines[i].split(QLatin1Char('\t'));
+        if (f.size() < 2)
+            continue;
+        const QString flags = f.size() > 3 ? f[3] : QString();
+        QString status = flags.contains(QLatin1String("CURRENT")) ? tr("connected")
+                       : flags.contains(QLatin1String("DISABLED")) ? tr("off") : tr("saved");
+        int row = m_profiles->rowCount();
+        m_profiles->insertRow(row);
+        auto *name = new QTableWidgetItem(f[1]);
+        name->setData(Qt::UserRole, f[0]);
+        if (flags.contains(QLatin1String("CURRENT"))) {
+            name->setIcon(Icons::wifi());
+            QFont b = name->font();
+            b.setBold(true);
+            name->setFont(b);
+        }
+        m_profiles->setItem(row, 0, name);
+        m_profiles->setItem(row, 1, new QTableWidgetItem(status));
+        if (f[1] == keep)
+            m_profiles->selectRow(row);
+    }
+}
+
+// Networks tab: "Connect..." on the selected network. Makes (or updates) a profile and connects.
+void MainWindow::connectToSelected()
+{
+    if (!m_set.manage)
+        return;
+    const int r = m_nets->currentRow();
+    if (r < 0) {
+        QMessageBox::information(this, tr("Connect"), tr("Select a network first."));
+        return;
+    }
+    const QString ssid = m_nets->item(r, 0)->text();
+    const QString sec = m_nets->item(r, 3) ? m_nets->item(r, 3)->text() : QString();
+    const bool open = sec == tr("Open");
+    const bool saeOnly = sec == tr("WPA3");
+    if (!m_wpa->ok()) {
+        QMessageBox::warning(this, tr("Connect"), tr("wpa_supplicant is not running. Start it via the "
+                                                    "Connection menu."));
+        return;
+    }
+
+    // existing profile with this SSID?
+    QString id;
+    const QStringList lines = m_wpa->request(QStringLiteral("LIST_NETWORKS"), 1000)
+                                  .split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+    for (int i = 1; i < lines.size(); i++) {
+        const QStringList f = lines[i].split(QLatin1Char('\t'));
+        if (f.size() >= 2 && f[1] == ssid)
+            id = f[0];
+    }
+
+    QString pass;
+    if (!open) {
+        bool ok = false;
+        pass = QInputDialog::getText(this, tr("Connect to %1").arg(ssid),
+                                     id.isEmpty() ? tr("Password for %1:").arg(ssid)
+                                                  : tr("Password for %1 (empty = keep the saved one):").arg(ssid),
+                                     QLineEdit::Password, QString(), &ok);
+        if (!ok)
+            return;
+        if (id.isEmpty() && pass.size() < 8) {
+            QMessageBox::warning(this, tr("Connect"), tr("A WPA password has at least 8 characters."));
+            return;
+        }
+    }
+
+    auto set = [this](const QString &nid, const QString &k, const QString &v) {
+        return m_wpa->request(QStringLiteral("SET_NETWORK %1 %2 %3").arg(nid, k, v)).startsWith(QLatin1String("OK"));
+    };
+    if (id.isEmpty()) {
+        id = m_wpa->request(QStringLiteral("ADD_NETWORK")).trimmed();
+        bool num = false;
+        id.toInt(&num);
+        if (!num) {
+            logEvent(tr("ADD_NETWORK failed: %1").arg(id));
+            return;
+        }
+        set(id, QStringLiteral("ssid"), QString::fromLatin1(ssid.toUtf8().toHex()));
+        if (open) {
+            set(id, QStringLiteral("key_mgmt"), QStringLiteral("NONE"));
+        } else if (saeOnly) {
+            set(id, QStringLiteral("key_mgmt"), QStringLiteral("SAE"));
+            set(id, QStringLiteral("ieee80211w"), QStringLiteral("2"));
+            set(id, QStringLiteral("proto"), QStringLiteral("RSN"));
+            set(id, QStringLiteral("pairwise"), QStringLiteral("CCMP"));
+            set(id, QStringLiteral("group"), QStringLiteral("CCMP"));
+        } else {
+            // WPA2-PSK; our patched wpa_supplicant adds SAE (WPA3) itself when the AP offers it
+            set(id, QStringLiteral("key_mgmt"), QStringLiteral("WPA-PSK"));
+            set(id, QStringLiteral("proto"), QStringLiteral("RSN WPA"));
+            set(id, QStringLiteral("pairwise"), QStringLiteral("CCMP TKIP"));
+            set(id, QStringLiteral("group"), QStringLiteral("CCMP TKIP"));
+        }
+    }
+    if (!pass.isEmpty()) {
+        const QString key = saeOnly ? QStringLiteral("sae_password") : QStringLiteral("psk");
+        if (!set(id, key, QLatin1Char('"') + pass + QLatin1Char('"')))
+            logEvent(tr("The password was not accepted by wpa_supplicant"));
+    }
+    m_wpa->request(QStringLiteral("ENABLE_NETWORK ") + id);
+    const QString saved = m_wpa->request(QStringLiteral("SAVE_CONFIG"));
+    if (!saved.startsWith(QLatin1String("OK")))
+        logEvent(tr("Could not save the profile (is wpa_supplicant started with -c %1?)").arg(m_set.config));
+    m_wpa->request(QStringLiteral("SELECT_NETWORK ") + id);
+    m_wpa->request(QStringLiteral("REASSOCIATE"));
+    logEvent(tr("Connecting to %1").arg(ssid));
+    refreshProfiles();
+}

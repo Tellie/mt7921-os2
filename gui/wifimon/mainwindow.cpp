@@ -15,6 +15,7 @@ static QElapsedTimer g_clock;
 MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), m_wpa(new WpaCtrl(this))
 {
     g_clock.start();
+    m_set = AppSettings::load();
     setWindowTitle(tr("WiFi Monitor - mt7921-os2"));
     setWindowIcon(Icons::wifi());
 
@@ -22,6 +23,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), m_wpa(new WpaCtrl
     tabs->setIconSize(QSize(20, 20));
     tabs->addTab(buildConnectionTab(), Icons::wifi(), tr("Connection"));
     tabs->addTab(buildNetworksTab(), Icons::list(), tr("Networks"));
+    tabs->addTab(buildProfilesTab(), Icons::wifi(), tr("Profiles"));
     m_graph = new TrafficGraph;
     tabs->addTab(m_graph, Icons::graph(), tr("Traffic"));
     m_events = new QPlainTextEdit;
@@ -44,9 +46,26 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), m_wpa(new WpaCtrl
             qApp->quit();
     });
     QMenu *file = menuBar()->addMenu(tr("&File"));
+    file->addAction(Icons::gear(), tr("&Settings..."), this, &MainWindow::openSettings);
     file->addAction(tr("Save driver status..."), this, &MainWindow::saveDriverStatus);
     file->addSeparator();
     file->addAction(tr("E&xit"), this, [this] { m_quitting = true; qApp->quit(); });
+    QMenu *conn = menuBar()->addMenu(tr("&Connection"));
+    m_manageActions << conn->addAction(tr("&Start wpa_supplicant"), this, &MainWindow::startSupplicant)
+                    << conn->addAction(tr("S&top wpa_supplicant"), this, &MainWindow::stopSupplicant);
+    conn->addSeparator();
+    m_manageActions << conn->addAction(tr("&Reconnect"), this, [this] {
+                           m_wpa->request(QStringLiteral("REASSOCIATE"));
+                           logEvent(tr("Reconnecting"));
+                       })
+                    << conn->addAction(tr("&Disconnect"), this, [this] {
+                           m_wpa->request(QStringLiteral("DISCONNECT"));
+                           logEvent(tr("Disconnected by the user"));
+                       })
+                    << conn->addAction(tr("Get a new &IP address (DHCP)"), this, [this] {
+                           m_dhcpClock.invalidate();
+                           runDhcp();
+                       });
     QMenu *view = menuBar()->addMenu(tr("&View"));
     m_deskAct = view->addAction(Icons::monitor(), tr("&Desktop monitor"));
     m_deskAct->setCheckable(true);
@@ -67,6 +86,12 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), m_wpa(new WpaCtrl
     m_timer->start(1000);
     refresh();
     refreshNetworks();
+    applyManageMode();
+    if (m_set.manage) {
+        logEvent(tr("WiFi Monitor manages the connection (interface %1)").arg(ifaceName()));
+        if (m_set.autoStart && !m_wpa->ok())
+            startSupplicant();
+    }
 }
 
 void MainWindow::showDeskMonitor(bool on)
@@ -157,7 +182,14 @@ QWidget *MainWindow::buildNetworksTab()
     v->addWidget(m_nets);
     auto *b = new QPushButton(tr("Scan"));
     connect(b, &QPushButton::clicked, this, &MainWindow::scanNow);
+    m_connectBtn = new QPushButton(Icons::wifi(), tr("Connect..."));
+    connect(m_connectBtn, &QPushButton::clicked, this, &MainWindow::connectToSelected);
+    connect(m_nets, &QTableWidget::cellDoubleClicked, this, [this] {
+        if (m_set.manage)
+            connectToSelected();
+    });
     auto *h = new QHBoxLayout;
+    h->addWidget(m_connectBtn);
     h->addStretch();
     h->addWidget(b);
     v->addLayout(h);
@@ -305,6 +337,10 @@ void MainWindow::refresh()
     if (ip == QLatin1String("0.0.0.0"))
         ip.clear();
     m_ip->setText(ip.isEmpty() ? QStringLiteral("-") : ip);
+    if (m_set.manage && m_set.dhcp && connected && ip.isEmpty() && wpaOk &&
+        kv.value(QStringLiteral("wpa_state")) == QLatin1String("COMPLETED") &&
+        (!m_dhcpClock.isValid() || m_dhcpClock.elapsed() > 60000))
+        runDhcp();                                  // connected but still no address: try again
     if (ip != m_lastIp) {
         if (!ip.isEmpty())
             logEvent(tr("IP address %1").arg(ip));
@@ -368,8 +404,10 @@ void MainWindow::refresh()
 
     if (m_raw->isVisible())
         m_raw->setPlainText(m_drv.text);
-    if (++m_tick % 10 == 0)
+    if (++m_tick % 10 == 0) {
         refreshNetworks();
+        refreshProfiles();
+    }
 }
 
 void MainWindow::refreshNetworks()
@@ -417,6 +455,15 @@ void MainWindow::scanNow()
 void MainWindow::onEvent(const QString &text)
 {
     m_events->appendPlainText(QDateTime::currentDateTime().toString(QStringLiteral("HH:mm:ss  ")) + text);
+    if (!m_set.manage || text.startsWith(QLatin1String("* ")))
+        return;
+    if (text.startsWith(QLatin1String("CTRL-EVENT-CONNECTED"))) {
+        refreshProfiles();
+        if (m_set.dhcp && m_lastIp.isEmpty())
+            runDhcp();                              // straight away, not after XWLAN's delay
+    } else if (text.startsWith(QLatin1String("CTRL-EVENT-DISCONNECTED"))) {
+        refreshProfiles();
+    }
 }
 
 void MainWindow::saveDriverStatus()
