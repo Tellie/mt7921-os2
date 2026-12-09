@@ -4,6 +4,7 @@
 #include "trafficgraph.h"
 #include "icons.h"
 #include "systab.h"
+#include "tools.h"
 #include <QtWidgets>
 #include <QNetworkInterface>
 #include <QDateTime>
@@ -297,7 +298,7 @@ void MainWindow::refresh()
                         ip = a.ip().toString();
     // Qt does not always see the OS/2 interfaces: ask "ifconfig lanN" every 5 s (N from LANNUM=)
     if (m_tick % 5 == 0 && m_ifconfig->state() == QProcess::NotRunning)
-        m_ifconfig->start(QStringLiteral("ifconfig"),
+        m_ifconfig->start(findTool(QStringLiteral("ifconfig")),
                           {QStringLiteral("lan%1").arg(m_drv.lanNum >= 0 ? m_drv.lanNum : 1)});
     if ((ip.isEmpty() || ip == QLatin1String("0.0.0.0")) && !m_ifIp.isEmpty())
         ip = m_ifIp;

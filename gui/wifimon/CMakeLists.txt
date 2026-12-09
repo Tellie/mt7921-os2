@@ -17,6 +17,7 @@ add_executable(wifimon
     deskmon.cpp deskmon.h
     systab.cpp systab.h
     bootdrive.cpp
+    tools.cpp tools.h
 )
 target_link_libraries(wifimon PRIVATE Qt6::Widgets Qt6::Network)
 
