@@ -119,9 +119,20 @@ void SystemTab::loadInetcfg()
     // "inetcfg -g all" writes x:\MPTN\ETC\INETCFG.INI with the current values; we then read that file
     m_inetFile = QStringLiteral("%1:\\MPTN\\ETC\\INETCFG.INI").arg(QChar(bootDriveLetter()));
     m_inet->setRowCount(0);
+    // INETCFG.INI is applied at boot (B4TCP.CMD: "inetcfg -set all"), so keep the user's file:
+    // save it now and put it back after we have read the fresh one
+    QByteArray original;
+    bool hadOriginal = false;
+    {
+        QFile o(m_inetFile);
+        if (o.open(QIODevice::ReadOnly)) {
+            original = o.readAll();
+            hadOriginal = true;
+        }
+    }
     auto *p = new QProcess(this);
     p->setProcessChannelMode(QProcess::MergedChannels);
-    connect(p, &QProcess::finished, this, [this, p] {
+    connect(p, &QProcess::finished, this, [this, p, original, hadOriginal] {
         p->deleteLater();
         QFile f(m_inetFile);
         if (!f.open(QIODevice::ReadOnly | QIODevice::Text)) {
@@ -130,6 +141,13 @@ void SystemTab::loadInetcfg()
             return;
         }
         m_inetText = QString::fromLatin1(f.readAll());
+        f.close();
+        if (hadOriginal) {                             // restore the user's INETCFG.INI
+            if (f.open(QIODevice::WriteOnly | QIODevice::Truncate))
+                f.write(original);
+        } else {
+            f.remove();
+        }
         const QStringList fromStartup = startupInetcfg();
         int row = 0;
         for (const QString &line : m_inetText.split(QLatin1Char('\n'))) {
