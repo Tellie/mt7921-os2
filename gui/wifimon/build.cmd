@@ -43,8 +43,8 @@ if "%1"=="CLEAN" goto doclean
 echo  [2/5] Bestaande build hergebruiken ("build clean" = schoon)
 goto doconf
 :doclean
-echo  [2/5] Oude build en dist verwijderen...
-rm -rf build dist cmake.log make.log
+echo  [2/5] Oude build verwijderen (dist blijft: daar staan wifimon.conf en je profielen)
+rm -rf build cmake.log make.log
 
 rem --- configureren ----------------------------------------------------
 :doconf
