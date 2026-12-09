@@ -17,10 +17,15 @@ QString findTool(const QString &name)
     if (p.isEmpty())
         p = QStandardPaths::findExecutable(name);
     const QChar d(bootDriveLetter());
-    for (const QString &dir : {QStringLiteral("%1:/MPTN/BIN/"), QStringLiteral("%1:/TCPIP/BIN/")}) {
+    QStringList dirs = {QStringLiteral("%1:/MPTN/BIN/").arg(d), QStringLiteral("%1:/TCPIP/BIN/").arg(d)};
+    QString ur = QString::fromLocal8Bit(qgetenv("UNIXROOT"));
+    if (ur.isEmpty())
+        ur = QStringLiteral("%1:").arg(d);
+    dirs << ur + QStringLiteral("/usr/sbin/") << ur + QStringLiteral("/usr/bin/") << ur + QStringLiteral("/sbin/");
+    for (const QString &dir : dirs) {
         if (!p.isEmpty())
             break;
-        QString c = dir.arg(d) + exe;
+        QString c = dir + exe;
         if (QFileInfo::exists(c))
             p = c;
     }

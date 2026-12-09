@@ -92,12 +92,11 @@ void MainWindow::runDhcp()
         parts = QStringList{QStringLiteral("/c"), QStringLiteral("detach"), prog} + parts;
         prog = comspec;
     }
-    if (QProcess::startDetached(prog, parts)) {
-        m_dhcpClock.start();
+    m_dhcpClock.start();                        // also after a failure: try again in 60 s, not every second
+    if (QProcess::startDetached(prog, parts))
         logEvent(tr("DHCP started (%1)").arg(cmd));
-    } else {
-        logEvent(tr("Cannot start the DHCP command %1").arg(cmd));
-    }
+    else
+        logEvent(tr("Cannot start the DHCP command %1 (%2). Put the full path in File > Settings.").arg(cmd, prog));
 }
 
 void MainWindow::openSettings()
