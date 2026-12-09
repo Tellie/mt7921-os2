@@ -94,9 +94,15 @@ void MainWindow::runDhcp()
         m_dhcp = new QProcess(this);
         m_dhcp->setProcessChannelMode(QProcess::MergedChannels);
         connect(m_dhcp, &QProcess::readyRead, this, [this] {
+            static const QRegularExpression ansi(QStringLiteral("\\x1b?\\[[0-9;]*m"));
+            static const QRegularExpression junk(QStringLiteral("^[\\s|#_=+\\-\\x{2500}-\\x{257F}]*$"));
             while (m_dhcp->canReadLine()) {
-                const QString l = QString::fromLocal8Bit(m_dhcp->readLine()).trimmed();
-                if (!l.isEmpty())
+                QString l = QString::fromLocal8Bit(m_dhcp->readLine());
+                l.remove(ansi);
+                l = l.trimmed();
+                if (l.startsWith(QLatin1Char('|')) || l.endsWith(QLatin1Char('|')))   // text box around a message
+                    l = l.remove(QLatin1Char('|')).trimmed();
+                if (!l.isEmpty() && !junk.match(l).hasMatch())
                     logEvent(QStringLiteral("dhclient: ") + l);
             }
         });

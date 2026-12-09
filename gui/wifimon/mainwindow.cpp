@@ -73,6 +73,17 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), m_wpa(new WpaCtrl
     top->setChecked(m_desk->onTop());
     connect(top, &QAction::toggled, m_desk, &DeskMonitor::setOnTop);
 
+    // this dhclient (eCS port) sets the address and exits: it does not renew. Ask again every 12 hours
+    // (the router's lease is 24 h) while we are connected.
+    auto *renew = new QTimer(this);
+    connect(renew, &QTimer::timeout, this, [this] {
+        if (m_set.manage && m_set.dhcp && m_drv.joined) {
+            logEvent(tr("Renewing the DHCP lease"));
+            restartDhcp();
+        }
+    });
+    renew->start(12 * 3600 * 1000);
+
     m_ifconfig = new QProcess(this);
     connect(m_ifconfig, &QProcess::finished, this, &MainWindow::readIfconfig);
 
