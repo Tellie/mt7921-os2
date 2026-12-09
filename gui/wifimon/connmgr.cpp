@@ -84,6 +84,14 @@ void MainWindow::runDhcp()
     QString prog = parts.takeFirst();
     if (!prog.contains(QLatin1Char('\\')) && !prog.contains(QLatin1Char('/')))
         prog = findTool(prog);
+    // dhclient stays running (it renews the lease): start it without a window, like wpa_supplicant
+    if (m_set.suppWindow != 2) {
+        QString comspec = QString::fromLocal8Bit(qgetenv("COMSPEC"));
+        if (comspec.isEmpty())
+            comspec = QStringLiteral("cmd.exe");
+        parts = QStringList{QStringLiteral("/c"), QStringLiteral("detach"), prog} + parts;
+        prog = comspec;
+    }
     if (QProcess::startDetached(prog, parts)) {
         m_dhcpClock.start();
         logEvent(tr("DHCP started (%1)").arg(cmd));
