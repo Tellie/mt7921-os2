@@ -12,7 +12,7 @@
  */
 #include "drv.h"
 
-USHORT g_scans, g_scan_short, g_scan_reset, g_scan_ch, g_join_scans;   /* scans; short ones (one channel); firmware resets   */
+USHORT g_scans, g_scan_short, g_scan_reset, g_scan_ch, g_join_scans, g_list_cut;   /* scans; short ones (one channel); firmware resets   */
 
 /* Channels heard since t0: a full scan of a normal neighbourhood hears several. */
 static USHORT scan_channels(ULONG t0)
@@ -130,17 +130,47 @@ static ULONG ch_nettype(UCHAR c) { return (c > 14) ? 2UL : 3UL; }   /* Ndis802_1
 
 /* NDIS_802_11_BSSID_LIST_EX: NumberOfItems, then per entry a 116-byte fixed part followed by the IEs
  * (including the 12 fixed beacon bytes), padded to 4. */
+/* The supplicant's buffer is not always big enough for every network (with 512-byte IE blocks about a dozen fit).
+ * Order matters: the AP we are joined to (or joining) first, then the rest strongest first. Otherwise the current
+ * AP can fall off the end and wpa_supplicant says "Could not find AP from the scan results" and disconnects. */
 static USHORT build_bssid_list(UCHAR FAR *out, USHORT room)
 {
-   USHORT pos = 4, k, i, elen, items = 0, bi;
+   USHORT pos = 4, k, i, elen, items = 0, bi, j, t;
+   UCHAR  ord[NET_MAX];
    UCHAR FAR *e;
    net_t *n;
+   int    cur = -1;
+
+   for (k = 0; k < g_nnet; k++)
+      ord[k] = (UCHAR)k;
+   if (g_jnet)                                         /* the entry being joined / joined                  */
+      cur = (int)(g_jnet - g_net);
+   else if (g_joined)
+      for (k = 0; k < g_nnet && cur < 0; k++) {
+         for (i = 0; i < 6 && g_net[k].bssid[i] == g_jbssid[i]; i++)
+            ;
+         if (i == 6)
+            cur = k;
+      }
+   for (k = 1; k < g_nnet; k++) {                       /* insertion sort: current AP first, then by rssi */
+      t = ord[k];
+      j = k;
+      while (j > 0) {
+         int a = ord[j - 1], b = t;
+         int before = (b == cur) || (a != cur && g_net[b].rssi > g_net[a].rssi);
+         if (!before)
+            break;
+         ord[j] = ord[j - 1];
+         j--;
+      }
+      ord[j] = (UCHAR)t;
+   }
 
    for (k = 0; k < g_nnet; k++) {
-      n = &g_net[k];
+      n = &g_net[ord[k]];
       elen = (USHORT)((116 + n->ielen + 3) & ~3);
       if ((USHORT)(pos + elen) > room || (USHORT)(pos + elen) < pos)
-         break;
+         continue;                                     /* does not fit: try the smaller ones after it */
       e = out + pos;
       rt_setmem(e, 0, elen);
       wr32(e + 0, elen);
@@ -164,6 +194,8 @@ static USHORT build_bssid_list(UCHAR FAR *out, USHORT room)
       pos = (USHORT)(pos + elen);
       items++;
    }
+   if (items < g_nnet)
+      g_list_cut++;
    wr32(out, (ULONG)items);
    return pos;
 }
