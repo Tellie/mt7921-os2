@@ -72,3 +72,17 @@ Switch XWLAN off when you use this: two programs must not control wpa_supplicant
 Start WiFi Monitor early, e.g. in STARTUP.CMD:
 
     start "WiFi Monitor" /min /c E:\mt7921-os2\gui\wifimon\dist\wifimon.cmd -mini
+
+## Version 0.6 - new look
+
+Sidebar on the left (logo, pages, status window on/off) and pages with blue title bars:
+
+- **Connection**: header with network, "connected since", security and signal bars; sections Radio
+  (band, channel with centre, 802.11ax HE80 / streams, Block-Ack, access point), Network and security
+  (IP, gateway, MAC, security, PMF), Throughput (bars with peak), Session (duration, MB, frames since
+  connecting) and Quality (ACK errors, dropped, interrupts).
+- **Networks**: SSID, BSSID, band (+ "ax"), channel, signal bars + dBm, security; the current AP in bold.
+- **Statistics**: two speed gauges, the 3-minute graph and counters.
+- **Adapter**: device, PCI ID, driver, firmware, MAC, interface; status chips (radio, firmware,
+  interrupts, NDIS) and capabilities.
+- **Settings** is a page now (Save / Undo changes).

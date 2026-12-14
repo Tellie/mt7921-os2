@@ -12,6 +12,11 @@ QIcon bell();       // events
 QIcon chip();       // driver
 QIcon monitor();    // desktop monitor
 QIcon gear();       // system settings
+QPixmap logo(int size);  // the program logo: blue tile with a white WiFi fan
+QIcon adapter();    // network card
+QIcon folder();     // profiles
+QIcon log();        // log book
+QIcon tools();      // settings
 QColor signalColor(int dbm);   // green / yellow-green / orange / red
 int    signalBars(int dbm);    // 0..4
 }

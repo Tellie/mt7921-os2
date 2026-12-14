@@ -104,6 +104,10 @@ void MainWindow::runDhcp()
                     l = l.remove(QLatin1Char('|')).trimmed();
                 if (!l.isEmpty() && !junk.match(l).hasMatch())
                     logEvent(QStringLiteral("dhclient: ") + l);
+                static const QRegularExpression gw(QStringLiteral("route add default (\\d+\\.\\d+\\.\\d+\\.\\d+)"));
+                const QRegularExpressionMatch g = gw.match(l);
+                if (g.hasMatch())
+                    m_gateway = g.captured(1);
             }
         });
         connect(m_dhcp, &QProcess::finished, this, [this](int code) {
@@ -146,12 +150,26 @@ void MainWindow::restartDhcp()
 
 void MainWindow::openSettings()
 {
-    SettingsDialog d(m_set, this);
-    if (d.exec() != QDialog::Accepted)
+    showPage(m_settingsPage);
+}
+
+void MainWindow::fillSettingsPage()
+{
+    delete m_settingsDlg;
+    m_settingsDlg = new SettingsDialog(m_set, m_settingsHost);
+    m_settingsDlg->setEmbedded();
+    m_settingsHost->layout()->addWidget(m_settingsDlg);
+    m_settingsDlg->show();
+}
+
+void MainWindow::saveSettingsPage()
+{
+    if (!m_settingsDlg)
         return;
     const bool wasManaged = m_set.manage;
-    m_set = d.result();
+    m_set = m_settingsDlg->result();
     m_set.save();
+    logEvent(tr("Settings saved"));
     applyManageMode();
     if (m_set.manage && !wasManaged) {
         logEvent(tr("WiFi Monitor now manages the connection"));
@@ -279,7 +297,7 @@ void MainWindow::connectToSelected()
         return;
     }
     const QString ssid = m_nets->item(r, 0)->text();
-    const QString sec = m_nets->item(r, 3) ? m_nets->item(r, 3)->text() : QString();
+    const QString sec = m_nets->item(r, 5) ? m_nets->item(r, 5)->text() : QString();
     const bool open = sec == tr("Open");
     const bool saeOnly = sec == tr("WPA3");
     if (!m_wpa->ok()) {

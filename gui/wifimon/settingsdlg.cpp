@@ -72,6 +72,7 @@ SettingsDialog::SettingsDialog(const AppSettings &s, QWidget *parent) : QDialog(
     enable(s.manage);
 
     auto *bb = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
+    m_buttons = bb;
     connect(bb, &QDialogButtonBox::accepted, this, &QDialog::accept);
     connect(bb, &QDialogButtonBox::rejected, this, &QDialog::reject);
     v->addWidget(bb);
@@ -91,4 +92,11 @@ AppSettings SettingsDialog::result() const
     s.extraArgs = m_extra->text().trimmed();
     s.suppWindow = m_window->currentIndex();
     return s;
+}
+
+void SettingsDialog::setEmbedded()
+{
+    setWindowFlags(Qt::Widget);
+    if (m_buttons)
+        m_buttons->hide();
 }

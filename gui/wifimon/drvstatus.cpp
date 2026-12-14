@@ -63,6 +63,43 @@ DrvStatus DrvStatus::parse(const QString &text)
         } else if (l.startsWith(QLatin1String("WPA3 "))) {
             s.sae = l.contains(QLatin1String(" SAE"));
             s.pmf = l.contains(QLatin1String(" PMF"));
+        } else if (l.startsWith(QLatin1String("ADAPTER="))) {
+            s.adapter = l.mid(8).trimmed();
+        } else if (l.startsWith(QLatin1String("PCI="))) {
+            QRegularExpressionMatch m = QRegularExpression(
+                QStringLiteral("ID=([0-9A-Fa-f:]+) SUB=([0-9A-Fa-f:]+).*IRQ=([0-9A-Fa-f]+)")).match(l);
+            if (m.hasMatch()) {
+                s.pciId = m.captured(1);
+                s.pciSub = m.captured(2);
+                s.irq = int(m.captured(3).toUInt(nullptr, 16));
+            }
+        } else if (l.startsWith(QLatin1String("FWFILE="))) {
+            s.fwFile = l.mid(7).section(QLatin1String(" LEN="), 0, 0).trimmed();
+            s.fwLoaded = l.contains(QLatin1String("loaded"));
+        } else if (l.startsWith(QLatin1String("STATE="))) {
+            s.ready = l.contains(QLatin1String("READY"));
+        } else if (l.startsWith(QLatin1String("MAC="))) {
+            s.mac = l.mid(4, 17);
+        } else if (l.startsWith(QLatin1String("NETS="))) {
+            s.irqs = hexval(l, QStringLiteral("IRQS="));
+        } else if (l.startsWith(QLatin1String("DATA "))) {
+            s.frRx = hexval(l, QStringLiteral("DATA rx="));
+            QRegularExpressionMatch m = QRegularExpression(QStringLiteral(" tx=([0-9A-Fa-f]+) txbusy")).match(l);
+            if (m.hasMatch())
+                s.frTx = m.captured(1).toUInt(nullptr, 16);
+            m = QRegularExpression(QStringLiteral("drop=([0-9A-Fa-f,]+)")).match(l);
+            if (m.hasMatch())
+                for (const QString &d : m.captured(1).split(QLatin1Char(',')))
+                    s.drops += d.toUInt(nullptr, 16);
+        } else if (l.startsWith(QLatin1String("TXSUM "))) {
+            s.txAcked = hexval(l, QStringLiteral("data ACKed="));
+            s.txNotAcked = hexval(l, QStringLiteral("data NOT ACKed="));
+        } else if (l.startsWith(QLatin1String("BA("))) {
+            s.baSessions = int(hexval(l, QStringLiteral("sessions=")));
+        } else if (l.startsWith(QLatin1String("TXBA("))) {
+            s.txbaAccepted = int(hexval(l, QStringLiteral("accepted=")));
+        } else if (l.startsWith(QLatin1String("WIDTH "))) {
+            s.centre = int(hexval(l, QStringLiteral("centre=")));
         } else if (l.contains(QLatin1String("LANNUM="))) {
             QRegularExpressionMatch m = QRegularExpression(QStringLiteral("LANNUM=([0-9]+)")).match(l);
             if (m.hasMatch())

@@ -150,6 +150,91 @@ QIcon Icons::gear()
     });
 }
 
+QPixmap Icons::logo(int size)
+{
+    QPixmap pm(size, size);
+    pm.fill(Qt::transparent);
+    QPainter p(&pm);
+    p.setRenderHint(QPainter::Antialiasing);
+    p.scale(size / 64.0, size / 64.0);
+    QLinearGradient g(0, 0, 0, 64);
+    g.setColorAt(0, QColor(0x2b, 0x8c, 0xe6));
+    g.setColorAt(1, QColor(0x10, 0x4a, 0x9a));
+    p.setPen(Qt::NoPen);
+    p.setBrush(g);
+    p.drawRoundedRect(QRectF(2, 2, 60, 60), 13, 13);
+    p.setBrush(QColor(255, 255, 255, 40));
+    p.drawEllipse(QRectF(-14, -40, 92, 70));
+    const QPointF c(32, 40);
+    for (int i = 1; i <= 3; i++) {
+        double r = 6.0 + i * 8.0;
+        p.setPen(QPen(Qt::white, 5.5, Qt::SolidLine, Qt::RoundCap));
+        p.setBrush(Qt::NoBrush);
+        p.drawArc(QRectF(c.x() - r, c.y() - r, 2 * r, 2 * r), 45 * 16, 90 * 16);
+    }
+    p.setPen(Qt::NoPen);
+    p.setBrush(Qt::white);
+    p.drawEllipse(c, 4.5, 4.5);
+    p.setPen(QPen(QColor(0x6c, 0xe0, 0x4a), 3.5, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    p.drawPolyline(QPolygonF({QPointF(10, 56), QPointF(20, 52), QPointF(27, 54), QPointF(36, 49),
+                              QPointF(44, 51), QPointF(54, 46)}));
+    return pm;
+}
+
+QIcon Icons::adapter()
+{
+    return make([](QPainter &p) {
+        p.setPen(Qt::NoPen);
+        p.setBrush(QColor(0x2e, 0x8b, 0x3a));
+        p.drawRoundedRect(QRectF(3, 8, 26, 15), 2, 2);
+        p.setBrush(QColor(0xd4, 0xa0, 0x20));
+        for (int i = 0; i < 6; i++)
+            p.drawRect(QRectF(7 + i * 3.5, 23, 2, 3));
+        p.setBrush(kDark);
+        p.drawRect(QRectF(6, 11, 5, 4));
+        p.drawRect(QRectF(6, 16, 5, 4));
+        p.setBrush(Qt::white);
+        p.drawEllipse(QPointF(21, 15.5), 5, 5);
+        p.setBrush(QColor(0x2e, 0x8b, 0x3a));
+        p.drawEllipse(QPointF(21, 15.5), 3, 3);
+    });
+}
+
+QIcon Icons::folder()
+{
+    return make([](QPainter &p) {
+        p.setPen(QPen(QColor(0xb0, 0x80, 0x10), 1));
+        p.setBrush(QColor(0xf2, 0xb8, 0x3c));
+        p.drawRoundedRect(QRectF(3, 8, 11, 5), 1.5, 1.5);
+        p.drawRoundedRect(QRectF(3, 11, 26, 16), 2, 2);
+    });
+}
+
+QIcon Icons::log()
+{
+    return make([](QPainter &p) {
+        p.setPen(QPen(QColor(0x80, 0x88, 0x90), 1.2));
+        p.setBrush(Qt::white);
+        p.drawRect(QRectF(7, 3, 18, 26));
+        p.setPen(QPen(QColor(0x60, 0x68, 0x70), 1.6));
+        for (int i = 0; i < 5; i++)
+            p.drawLine(QPointF(10, 8 + i * 4.5), QPointF(22, 8 + i * 4.5));
+    });
+}
+
+QIcon Icons::tools()
+{
+    return make([](QPainter &p) {
+        p.setPen(QPen(QColor(0xc0, 0x30, 0x30), 3.5, Qt::SolidLine, Qt::RoundCap));
+        p.drawLine(QPointF(7, 25), QPointF(25, 7));
+        p.setPen(QPen(kDark, 3.5, Qt::SolidLine, Qt::RoundCap));
+        p.drawLine(QPointF(7, 7), QPointF(25, 25));
+        p.setPen(Qt::NoPen);
+        p.setBrush(kDark);
+        p.drawEllipse(QPointF(7, 7), 4, 4);
+    });
+}
+
 QColor Icons::signalColor(int dbm)
 {
     if (dbm == 0) return kGrey;

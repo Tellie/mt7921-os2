@@ -113,6 +113,72 @@
   <message><source>dhclient started in its own (minimized) window</source><translation>dhclient gestart in een eigen (geminimaliseerd) venster</translation></message>
   <message><source>Renewing the DHCP lease</source><translation>DHCP-lease vernieuwen</translation></message>
   <message><source>Login refused by the access point, new attempt in 3 s</source><translation>Aanmelding geweigerd door het access point, nieuwe poging over 3 s</translation></message>
+  <message><source>WiFi networks (scan)</source><translation>Wifi-netwerken (scan)</translation></message>
+  <message><source>Saved profiles</source><translation>Opgeslagen profielen</translation></message>
+  <message><source>Statistics</source><translation>Statistieken</translation></message>
+  <message><source>WiFi adapter</source><translation>Wifi-adapter</translation></message>
+  <message><source>Adapter</source><translation>Adapter</translation></message>
+  <message><source>Log book</source><translation>Logboek</translation></message>
+  <message><source>Driver status</source><translation>Driverstatus</translation></message>
+  <message><source>Settings</source><translation>Instellingen</translation></message>
+  <message><source>WiFi Monitor</source><translation>WiFi-monitor</translation></message>
+  <message><source>Version %1</source><translation>Versie %1</translation></message>
+  <message><source>Status window ON</source><translation>Statusvenster AAN</translation></message>
+  <message><source>Status window OFF</source><translation>Statusvenster UIT</translation></message>
+  <message><source>Radio</source><translation>Radio</translation></message>
+  <message><source>Band</source><translation>Band</translation></message>
+  <message><source>Radio standard</source><translation>Radiostandaard</translation></message>
+  <message><source>Block-Ack</source><translation>Block-Ack</translation></message>
+  <message><source>Access point</source><translation>Access point</translation></message>
+  <message><source>Network and security</source><translation>Netwerk en beveiliging</translation></message>
+  <message><source>IP address</source><translation>IP-adres</translation></message>
+  <message><source>Gateway</source><translation>Gateway</translation></message>
+  <message><source>MAC address</source><translation>MAC-adres</translation></message>
+  <message><source>PMF (802.11w)</source><translation>PMF (802.11w)</translation></message>
+  <message><source>Throughput</source><translation>Doorvoer</translation></message>
+  <message><source>Received</source><translation>Ontvangen</translation></message>
+  <message><source>Sent</source><translation>Verzonden</translation></message>
+  <message><source>Session</source><translation>Sessie</translation></message>
+  <message><source>Duration</source><translation>Duur</translation></message>
+  <message><source>Frames received</source><translation>Frames ontvangen</translation></message>
+  <message><source>Frames sent</source><translation>Frames verzonden</translation></message>
+  <message><source>Quality</source><translation>Kwaliteit</translation></message>
+  <message><source>ACK errors</source><translation>ACK-fouten</translation></message>
+  <message><source>Dropped</source><translation>Verworpen</translation></message>
+  <message><source>Interrupts</source><translation>Interrupts</translation></message>
+  <message><source>SSID (network name)</source><translation>SSID (netwerknaam)</translation></message>
+  <message><source>BSSID (MAC address)</source><translation>BSSID (MAC-adres)</translation></message>
+  <message><source>Start scan</source><translation>Scan starten</translation></message>
+  <message><source>Refresh</source><translation>Vernieuwen</translation></message>
+  <message><source>History (3 minutes)</source><translation>Verloop (3 minuten)</translation></message>
+  <message><source>Device</source><translation>Apparaat</translation></message>
+  <message><source>PCI ID</source><translation>PCI-ID</translation></message>
+  <message><source>Firmware</source><translation>Firmware</translation></message>
+  <message><source>Interface</source><translation>Interface</translation></message>
+  <message><source>Capabilities</source><translation>Mogelijkheden</translation></message>
+  <message><source>Save</source><translation>Opslaan</translation></message>
+  <message><source>Undo changes</source><translation>Wijzigingen ongedaan maken</translation></message>
+  <message><source>%1 (subsystem %2)</source><translation>%1 (subsysteem %2)</translation></message>
+  <message><source>on</source><translation>aan</translation></message>
+  <message><source>loaded</source><translation>geladen</translation></message>
+  <message><source>not loaded</source><translation>niet geladen</translation></message>
+  <message><source>IRQ %1, %2</source><translation>IRQ %1, %2</translation></message>
+  <message><source>NDIS</source><translation>NDIS</translation></message>
+  <message><source>bound</source><translation>gebonden</translation></message>
+  <message><source>not bound</source><translation>niet gebonden</translation></message>
+  <message><source>open</source><translation>open</translation></message>
+  <message><source>(connected)</source><translation>(verbonden)</translation></message>
+  <message><source>since %1, %2</source><translation>sinds %1, %2</translation></message>
+  <message><source>%1, %2 (centre %3)</source><translation>%1, %2 (midden %3)</translation></message>
+  <message><source>%1, %2</source><translation>%1, %2</translation></message>
+  <message><source>%1%2, %3 streams</source><translation>%1%2, %3 streams</translation></message>
+  <message><source>receiving and sending active</source><translation>ontvangen en verzenden actief</translation></message>
+  <message><source>receiving active</source><translation>ontvangen actief</translation></message>
+  <message><source>sending active</source><translation>verzenden actief</translation></message>
+  <message><source>not active</source><translation>niet actief</translation></message>
+  <message><source>%1   peak %2</source><translation>%1   piek %2</translation></message>
+  <message><source>%1 of %2</source><translation>%1 van %2</translation></message>
+  <message><source>Settings saved</source><translation>Instellingen opgeslagen</translation></message>
 </context>
 <context><name>TrafficGraph</name>
   <message><source>-%1 s</source><translation>-%1 s</translation></message>

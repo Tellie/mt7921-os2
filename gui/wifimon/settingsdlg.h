@@ -13,9 +13,11 @@ class SettingsDialog : public QDialog
 public:
     explicit SettingsDialog(const AppSettings &s, QWidget *parent = nullptr);
     AppSettings result() const;
+    void setEmbedded();          // as a page in the main window: no OK/Cancel
 
 private:
     QCheckBox *m_manage, *m_auto, *m_dhcp;
     QComboBox *m_window;
+    QWidget   *m_buttons = nullptr;
     QLineEdit *m_supp, *m_conf, *m_iface, *m_dhcpCmd, *m_extra;
 };
